@@ -19,6 +19,7 @@ Rust 實戰與進階教學系列，所有教學範例皆嚴格遵循 [Google Rus
 |---|---|---|
 | **Rust 入門：從第一行就寫對** | 對照 Google Rust Style Guide，養成良好慣用法。涵蓋變數、所有權、struct/enum、錯誤處理、trait 與測試文件。 | [進入課程 ➔](https://tedmax100.github.io/rust-practice/rust-style-basics/) |
 | **Go 開發者學 Rust：從 go mod 到 Cargo** | 給熟悉 Go 的開發者：用 go mod、interface、goroutine 視角切入 Rust，全範例附 Go 對照。 | [進入課程 ➔](https://tedmax100.github.io/rust-practice/rust-for-gophers/) |
+| **讀懂真實 Rust 專案：prometheus.rs 的所有權設計** | 從真實程式碼學四種所有權設計：Drop 自動收尾、生命週期與零拷貝解析、錯誤型別、trait 接縫，附 Go 對照與原始碼閱讀路線。 | [進入課程 ➔](https://tedmax100.github.io/rust-practice/rust-ownership-design/) |
 | **安全的代價：揭秘 Rust 效能（一）** | 探討記憶體安全代價、動態邊界檢查與自動向量化瓶頸，以及零 unsafe 榨乾 CPU 的五大實戰技巧。 | [進入課程 ➔](https://tedmax100.github.io/rust-practice/rust-performance-safety/) |
 | **Rust 效能提升技巧與慣用法（二）** | 寫出編譯器最愛的零成本抽象：迭代器消除邊界檢查、裸切片別名分析、Buffer 重用與結構體記憶體重排。 | [進入課程 ➔](https://tedmax100.github.io/rust-practice/rust-performance-idioms/) |
 
