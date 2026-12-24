@@ -1,4 +1,6 @@
+import glob
 import os
+import re
 
 css_addition = """
 /* ==========================================================================
@@ -560,3 +562,19 @@ for file_path, addition, marker in targets:
         with open(file_path, "w", encoding="utf-8") as f:
             f.write(content + "\n\n" + addition)
         print(f"Updated extension in {file_path}")
+
+# claat 不會跳脫行內程式碼，`Vec<T>` 的 <T> 會被瀏覽器當成 HTML 標籤而消失。
+# 程式碼區塊是 <pre><code ...>（帶屬性）且已跳脫，不會被這裡的樣式比對到。
+INLINE_CODE = re.compile(r"<code>(.*?)</code>", re.S)
+
+
+def escape_inline_code(match):
+    return "<code>" + match.group(1).replace("<", "&lt;").replace(">", "&gt;") + "</code>"
+
+
+for page in sorted(glob.glob(os.path.join(repo_root, "codelabs/generated/*/index.html"))):
+    with open(page, "r", encoding="utf-8") as f:
+        content = f.read()
+    with open(page, "w", encoding="utf-8") as f:
+        f.write(INLINE_CODE.sub(escape_inline_code, content))
+    print(f"Escaped inline code in {page}")
