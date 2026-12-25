@@ -457,9 +457,11 @@ fn main() {
 | | 寫法 | 類似 Go | 特性 |
 |---|------|---------|------|
 | 動態分派 | `Box<dyn Shape>`、`&dyn Shape` | interface 值 | 執行期查表，可放進同一個集合 |
-| 靜態分派 | `impl Shape`、`T: Shape` | 沒有直接對應（類似泛型的單態化） | 編譯期展開，沒有執行期成本 |
+| 靜態分派 | `impl Shape`、`T: Shape` | 沒有直接對應（Go 泛型呼叫方法時仍要查字典） | 編譯期展開，沒有執行期成本 |
 
 風格指南：在 library 中優先使用泛型（靜態分派），只有在程式碼體積很重要或需要異質集合時才用 `dyn Trait`。
+
+Go 泛型和 Rust 泛型編譯後差在哪裡，見姊妹課程「[Go 開發者學 Rust 泛型：從 GC shape 到單態化](https://tedmax100.github.io/rust-practice/rust-generics-for-gophers/)」。
 
 ### 方法接收者
 
