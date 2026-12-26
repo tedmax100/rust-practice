@@ -2,13 +2,13 @@
 
 改設定很簡單，把 `ES256` 換成 `ES384` 就好。但這個名字到底代表什麼？為什麼 384 比 256 好？換了就安全嗎？
 
-這篇文章把 ES384 拆開來，每個零件都可以**直接在文章裡動手玩**。所有計算都在你的瀏覽器即時執行，用的是真正的 P-384。
+這篇文章把 ES384 拆開來，每個零件都有一個**可以動手玩的元件**。文章裡的動圖是操作過程，點下去就能自己試。所有計算都在你的瀏覽器即時執行，用的是真正的 P-384。
 
 先試試這個：改掉訊息裡的任何一個字，看簽章怎麼變。
 
-<iframe src="https://tedmax100.github.io/rust-practice/es384/?part=hero" title="互動元件：打字就重新簽名" width="100%" height="480" style="border:1px solid #cfd2dc" loading="lazy"></iframe>
+[![改掉訊息的一個字，SHA-384 指紋與簽章的位元就翻轉一半](https://tedmax100.github.io/rust-practice/es384/img/hero.gif)](https://tedmax100.github.io/rust-practice/es384/?part=hero)
 
-*看不到元件？[在新分頁開啟](https://tedmax100.github.io/rust-practice/es384/)*
+*[點這裡自己玩](https://tedmax100.github.io/rust-practice/es384/?part=hero)*
 
 ## ES384 是一份配方的名字
 
@@ -34,9 +34,9 @@ ES512 配的是 P-**521**，不是打錯字。名字裡的數字是雜湊長度�
 
 選一個字，翻轉它的任一個位元，再拖動回合數：
 
-<iframe src="https://tedmax100.github.io/rust-practice/es384/?part=sha" title="互動元件：SHA-384 的雪崩效應" width="100%" height="830" style="border:1px solid #cfd2dc" loading="lazy"></iframe>
+[![翻轉一個位元後，差異在 80 個回合內擴散到整個內部狀態](https://tedmax100.github.io/rust-practice/es384/img/sha.gif)](https://tedmax100.github.io/rust-practice/es384/?part=sha)
 
-*看不到元件？[在新分頁開啟](https://tedmax100.github.io/rust-practice/es384/#sha)*
+*[點這裡自己玩](https://tedmax100.github.io/rust-practice/es384/?part=sha)*
 
 一開始兩邊只差 1 個位元，大約 7 個回合後，內部狀態就有一半不同。之後還會繼續攪拌到第 80 回合。
 
@@ -59,9 +59,9 @@ pub fn fingerprint(message: &[u8]) -> [u8; 48] {
 
 通過 P 和 Q 畫一條直線，它會再碰到曲線一次。把那個點上下翻轉，就是 P + Q。拖曳看看：
 
-<iframe src="https://tedmax100.github.io/rust-practice/es384/?part=add" title="互動元件：橢圓曲線上的加法" width="100%" height="400" style="border:1px solid #cfd2dc" loading="lazy"></iframe>
+[![拖曳曲線上的 Q 點，P + Q 跟著移動](https://tedmax100.github.io/rust-practice/es384/img/add.gif)](https://tedmax100.github.io/rust-practice/es384/?part=add)
 
-*看不到元件？[在新分頁開啟](https://tedmax100.github.io/rust-practice/es384/#curve)*
+*[點這裡自己玩](https://tedmax100.github.io/rust-practice/es384/?part=add)*
 
 P 也可以加自己，於是有了 2P、3P、4P，一直加下去。
 
@@ -76,9 +76,9 @@ P 也可以加自己，於是有了 2P、3P、4P，一直加下去。
 
 元件裡的紅圈是別人的公鑰。猜得出他走了幾步嗎？
 
-<iframe src="https://tedmax100.github.io/rust-practice/es384/?part=walk" title="互動元件：猜出別人的私鑰" width="100%" height="520" style="border:1px solid #cfd2dc" loading="lazy"></iframe>
+[![從 G 出發逐步嘗試，第 47 步找到別人的私鑰](https://tedmax100.github.io/rust-practice/es384/img/walk.gif)](https://tedmax100.github.io/rust-practice/es384/?part=walk)
 
-*看不到元件？[在新分頁開啟](https://tedmax100.github.io/rust-practice/es384/#curve)*
+*[點這裡自己玩](https://tedmax100.github.io/rust-practice/es384/?part=walk)*
 
 k 每加 1，位置就亂跳，看不出規律，所以只能一個一個試。這條小曲線最多試 72 次；P-384 用目前已知最好的方法，仍要大約 2¹⁹² 步。
 
@@ -95,9 +95,9 @@ pub fn walk_from_generator(scalar: &Scalar) -> ProjectivePoint {
 
 答案是**安全餘裕**。拖動滑桿，假設有人找到了更厲害的攻擊方法：
 
-<iframe src="https://tedmax100.github.io/rust-practice/es384/?part=margin" title="互動元件：P-256 與 P-384 的安全餘裕" width="100%" height="420" style="border:1px solid #cfd2dc" loading="lazy"></iframe>
+[![攻擊變強時 P-256 先倒下，換成量子電腦則兩條一起倒](https://tedmax100.github.io/rust-practice/es384/img/margin.gif)](https://tedmax100.github.io/rust-practice/es384/?part=margin)
 
-*看不到元件？[在新分頁開啟](https://tedmax100.github.io/rust-practice/es384/#curve)*
+*[點這裡自己玩](https://tedmax100.github.io/rust-practice/es384/?part=margin)*
 
 攻擊變強時，P-256 會先倒下，P-384 還撐著。但勾選「量子電腦」之後，**兩條會一起倒**。這件事後面會再提到。
 
@@ -112,9 +112,9 @@ pub fn walk_from_generator(scalar: &Scalar) -> ProjectivePoint {
 
 驗證的人不知道 d，也不知道 k，但可以用公鑰從另一個方向走。如果走到同一個點，簽章就成立：
 
-<iframe src="https://tedmax100.github.io/rust-practice/es384/?part=ecdsa" title="互動元件：一步一步算 ECDSA" width="100%" height="890" style="border:1px solid #cfd2dc" loading="lazy"></iframe>
+[![改變 k 時驗證仍然通過，偷改訊息後就驗證失敗](https://tedmax100.github.io/rust-practice/es384/img/ecdsa.gif)](https://tedmax100.github.io/rust-practice/es384/?part=ecdsa)
 
-*看不到元件？[在新分頁開啟](https://tedmax100.github.io/rust-practice/es384/#ecdsa)*
+*[點這裡自己玩](https://tedmax100.github.io/rust-practice/es384/?part=ecdsa)*
 
 勾選「偷偷把訊息換掉」，驗證時就會走到別的地方。
 
@@ -156,9 +156,9 @@ ECDSA 最危險的地方在 k。同一個 k 簽了兩則訊息，**任何人**�
 
 按下按鈕，親手算一次：
 
-<iframe src="https://tedmax100.github.io/rust-practice/es384/?part=reuse" title="互動元件：從兩個簽章算出私鑰" width="100%" height="560" style="border:1px solid #cfd2dc" loading="lazy"></iframe>
+[![重複使用 k 的兩個簽章，直接算出私鑰](https://tedmax100.github.io/rust-practice/es384/img/reuse.gif)](https://tedmax100.github.io/rust-practice/es384/?part=reuse)
 
-*看不到元件？[在新分頁開啟](https://tedmax100.github.io/rust-practice/es384/#ecdsa)*
+*[點這裡自己玩](https://tedmax100.github.io/rust-practice/es384/?part=reuse)*
 
 這不需要破解任何東西，只是兩條方程式解兩個未知數：
 
@@ -186,9 +186,9 @@ JWT 有三段：標頭、內容、簽章。前兩段只是編碼，**沒有加�
 
 ES384 的簽章是 r 和 s 各補滿 48 bytes 再接起來，永遠是 96 bytes。最常見的坑是 OpenSSL 和許多 KMS 輸出的是 DER 格式，長度會變動，直接放進 JWT 會驗證失敗：
 
-<iframe src="https://tedmax100.github.io/rust-practice/es384/?part=jwt" title="互動元件：JWT 與 DER 的簽章格式" width="100%" height="460" style="border:1px solid #cfd2dc" loading="lazy"></iframe>
+[![修改 JWT 內容後簽章跟著改變，DER 格式的長度會變動](https://tedmax100.github.io/rust-practice/es384/img/jwt.gif)](https://tedmax100.github.io/rust-practice/es384/?part=jwt)
 
-*看不到元件？[在新分頁開啟](https://tedmax100.github.io/rust-practice/es384/#token)*
+*[點這裡自己玩](https://tedmax100.github.io/rust-practice/es384/?part=jwt)*
 
 ## 換成 ES384 就安全了嗎
 
@@ -196,9 +196,9 @@ ES384 的簽章是 r 和 s 各補滿 48 bytes 再接起來，永遠是 96 bytes�
 
 這次你是攻擊者，手上只有公鑰和 alice 的 token，目標是變成管理員：
 
-<iframe src="https://tedmax100.github.io/rust-practice/es384/?part=attack" title="互動元件：攻擊兩個 JWT 驗證端" width="100%" height="490" style="border:1px solid #cfd2dc" loading="lazy"></iframe>
+[![用六種 token 測試兩個驗證端，其中三種攻破了左邊的驗證端](https://tedmax100.github.io/rust-practice/es384/img/attack.gif)](https://tedmax100.github.io/rust-practice/es384/?part=attack)
 
-*看不到元件？[在新分頁開啟](https://tedmax100.github.io/rust-practice/es384/#attack)*
+*[點這裡自己玩](https://tedmax100.github.io/rust-practice/es384/?part=attack)*
 
 左邊的驗證端用了一樣的 ES384、一樣的 P-384，照樣被攻破三次。差別只有一條規則：
 
@@ -240,7 +240,7 @@ pub fn verify(&self, token: &str) -> Result<VerifiedToken, Rejection> {
 2. **刁鑽的輸入**：[Wycheproof](https://github.com/C2SP/wycheproof) 的 280 筆向量，其中 87 筆必須拒絕。2022 年 Java 的 [CVE-2022-21449](https://nvd.nist.gov/vuln/detail/CVE-2022-21449)，就是接受了 r 和 s 都是 0 的簽章。
 3. **互相驗證**：`p384` 和 AWS-LC 簽出來的結果，要能通過對方的驗證。
 
-這篇文章裡的互動元件，也通過了前兩項檢查。
+這篇文章的互動元件，也通過了前兩項檢查。
 
 ## 該不該換
 
