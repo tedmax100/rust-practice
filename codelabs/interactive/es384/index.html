@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ES384 互動圖解</title>
-<meta name="claude:search" content="ES384 簽章的互動圖解，繁體中文。讀者可以打字看 SHA-384 指紋翻轉、在橢圓曲線上拖曳點、用小曲線逐步算 ECDSA、解出重複使用 k 的私鑰，並對 JWT 驗證端發動攻擊。白底配群青色，附 Rust 範例。也可稱為 ECDSA、P-384、SHA-384 視覺化教學。">
+<meta name="claude:search" content="ES384 簽章的互動圖解，繁體中文。讀者可以打字看 SHA-384 指紋翻轉、調整曲線形狀、在橢圓曲線上拖曳點、用小曲線逐步算 ECDSA、解出重複使用 k 的私鑰，並對 JWT 驗證端發動攻擊。白底配群青色，附 Rust 範例。也可稱為 ECDSA、P-384、SHA-384 視覺化教學。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Noto+Sans+TC:wght@400;700&family=Noto+Serif+TC:wght@600&family=Spectral:wght@500&display=swap">
@@ -31,6 +31,9 @@ nav a{flex:none;padding:12px 16px 12px 0;color:var(--ink);text-decoration:none;f
 .two{display:grid;gap:clamp(20px,3vw,44px);grid-template-columns:minmax(0,1fr)}
 @media(min-width:820px){.two{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.wide{grid-template-columns:minmax(0,5fr) minmax(0,6fr)}}
 .stack{display:grid;gap:16px;align-content:start}
+/* 單欄時先看說明，再看圖 */
+@media(max-width:619px){#curve .two>figure{order:1}}
+@media(min-width:620px) and (max-width:819px){body:not(.embed) #curve .two>figure{order:1}}
 .row{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
 svg{display:block;width:100%;height:auto}
 svg text{font-family:Inter,"Noto Sans TC",sans-serif;fill:var(--ink)}
@@ -41,7 +44,7 @@ input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--blue)}
 input[type=checkbox],input[type=radio]{width:20px;height:20px;margin:0;accent-color:var(--blue)}
 .check{display:flex;gap:10px;align-items:center;min-height:44px;font-weight:400;font-size:16px}
 button{font:600 15px/1.2 Inter,"Noto Sans TC",sans-serif;min-height:44px;padding:8px 16px;border:1px solid var(--blue);border-radius:4px;background:var(--bg);color:var(--blue);cursor:pointer}
-button:hover{background:var(--grey)}button[aria-pressed=true],button.main{background:var(--blue);color:var(--on)}
+button:hover{background:var(--grey)}button:disabled{opacity:.45;cursor:default}button[aria-pressed=true],button.main{background:var(--blue);color:var(--on)}
 :focus-visible{outline:3px solid var(--blue);outline-offset:2px}
 output,.say{font-size:16px}b.n{font:500 30px/1.1 Spectral,serif;color:var(--blue)}
 code,.hex{font-family:var(--mono);font-size:14px;overflow-wrap:anywhere}
@@ -175,32 +178,61 @@ pub fn fingerprint(message: &amp;[u8]) -&gt; [u8; 48] {
 
 <section id="curve">
   <h2>P-384：走過去很容易，走回來沒辦法</h2>
-  <p><span>橢圓曲線上可以定義「加法」。只要會這一招，就能做出單行道。</span></p>
+  <p><span>先講目的：我們要一種<b>正著算很快、倒著算不回來</b>的計算。這樣就能公開答案，別人卻推不出你用了哪個數字。橢圓曲線就是用來做出這種計算的。</span></p>
+  <div class="two" data-part="shape">
+    <figure>
+      <svg id="shape" viewBox="0 0 480 400" role="img" aria-label="由 a 和 b 決定的橢圓曲線"></svg>
+      <figcaption>符合公式的所有點 (x, y) 連起來，就是曲線。</figcaption>
+    </figure>
+    <div class="stack">
+      <h3>曲線就是一條公式</h3>
+      <p class="verdict" id="shape-eq"></p>
+      <p>換一組 a、b，就是另一條曲線。拖動看看：</p>
+      <div><label for="shape-a">a = <span id="shape-a-n"></span></label><input id="shape-a" type="range" min="-5" max="2" value="-3"></div>
+      <div><label for="shape-b">b = <span id="shape-b-n"></span></label><input id="shape-b" type="range" min="-3" max="5" value="3"></div>
+      <p id="shape-say" aria-live="polite"></p>
+      <p>P-384 也是這條公式：a 是 −3，b 是一個 384 位元的大數字。美國 NIST 選定後公開，全世界共用，你不用自己選。</p>
+    </div>
+  </div>
   <div class="two" data-part="add">
     <figure>
       <svg id="real" viewBox="0 30 480 380" role="img" aria-label="橢圓曲線加法"></svg>
       <figcaption>y² = x³ − 3x + 3。拖曳 P 和 Q，或用 Tab 選取後按方向鍵。</figcaption>
     </figure>
     <div class="stack">
-      <h3>點的加法</h3>
-      <p>通過 P 和 Q 畫一條直線，它會再碰到曲線一次。把那個點上下翻轉，就是 P + Q。</p>
-      <p>P 加自己時，改用切線。這樣就能算 2P、3P、4P，一直加下去。</p>
+      <h3>規則只有一條：兩個點可以相加</h3>
+      <p>這裡的「加」不是一般的加法，而是一條規則：<b>給兩個點，得出曲線上的第三個點。</b></p>
+      <p>P 和 Q 是<b>隨便挑的</b>兩個點。通過它們畫一條直線，會再碰到曲線一次。把那個點上下翻轉，就是 P + Q。</p>
+      <p>如果兩個點是同一個，就畫不出「通過兩點的直線」，改用切線。這就是 P + P，簡寫成 2P。</p>
       <div class="row"><button id="real-add" aria-pressed="true">P + Q</button><button id="real-dbl" aria-pressed="false">P + P</button></div>
       <p id="real-say" aria-live="polite"></p>
+    </div>
+  </div>
+  <div class="two" data-part="steps">
+    <figure>
+      <svg id="steps" viewBox="-3 -3 67 67" role="img" aria-label="從 G 開始，每次加一個 G"></svg>
+      <figcaption>同一條公式，但只用 0 到 60 的整數，超過就除以 61 取餘數。曲線變成 72 個散落的點，加法規則不變。</figcaption>
+    </figure>
+    <div class="stack">
+      <h3>從 G 開始，一直加</h3>
+      <p>實際使用時不會隨便挑點，只有一個約定好的起點，叫做 <b>G</b>，和 a、b 一起寫在標準裡。</p>
+      <p>一開始手上只有 G，所以先自己加自己，得到 2G；再加一個 G，得到 3G。數字就是「加了幾個 G」。</p>
+      <div class="row"><button id="steps-next" class="main">再加一個 G</button><button id="steps-reset">從頭來</button></div>
+      <ol id="steps-list" aria-live="polite"></ol>
     </div>
   </div>
   <div class="two" data-part="walk">
     <figure>
       <svg id="walk" viewBox="-3 -3 67 67" role="img" aria-label="有限體上的曲線點"></svg>
-      <figcaption>同一條公式，但只用 0 到 60 的整數，超過就除以 61 取餘數。曲線變成 72 個散落的點。</figcaption>
+      <figcaption>藍點是你走到的位置，紅圈是別人的公鑰。</figcaption>
     </figure>
     <div class="stack">
-      <h3>從 G 出發，走 k 步</h3>
-      <p>G 是大家約定好的起點。k 是私鑰，走到的位置就是公鑰。拖動看看：k 每加 1，位置都亂跳，看不出規律。</p>
-      <div><label for="walk-k">k = <span id="walk-n">1</span></label><input id="walk-k" type="range" min="1" max="72" value="9"></div>
+      <h3>私鑰是步數，公鑰是終點</h3>
+      <p>選一個祕密數字 d，把 G 加 d 次。<b>d 是私鑰，走到的 d·G 就是公鑰。</b></p>
+      <div><label for="walk-k">d = <span id="walk-n">1</span></label><input id="walk-k" type="range" min="1" max="72" value="9"></div>
       <p id="walk-say" aria-live="polite"></p>
       <h3>換你當攻擊者</h3>
-      <p>紅圈是別人的公鑰。你猜得出他走了幾步嗎？</p>
+      <p>紅圈是別人的公鑰。d 每加 1，位置就亂跳，看不出離目標近還是遠。猜得出他走了幾步嗎？</p>
       <div class="row"><button id="walk-new">換一題</button><button id="walk-force" class="main">暴力破解</button></div>
       <p id="walk-game" aria-live="polite"></p>
     </div>
@@ -380,7 +412,7 @@ pub fn sign(payload: &amp;[u8], key: &amp;SigningKey) -&gt; String {
 
 <script>
 {
-  // 供其他網站以 iframe 嵌入：?part=sha、add、walk、margin、ecdsa、reuse、jwt、attack 或 hero。
+  // 供其他網站以 iframe 嵌入：?part=sha、shape、add、steps、walk、margin、ecdsa、reuse、jwt、attack 或 hero。
   const part = new URLSearchParams(location.search).get('part');
   const keep = [...document.querySelectorAll('[data-part]')].filter(e => e.dataset.part === part);
   const trim = node => {

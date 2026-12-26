@@ -126,11 +126,48 @@
   });
   shaCompute();
 
+  /* ---------- 曲線形狀：調整 a、b ---------- */
+  const term = (value, x) => value === 0 ? '' : ` ${value < 0 ? '−' : '+'} ${x && Math.abs(value) === 1 ? '' : Math.abs(value)}${x}`;
+  function shapeDraw() {
+    const a = +$('shape-a').value, b = +$('shape-b').value, f = x => x ** 3 + a * x + b;
+    const X = x => 190 + x * 58, Y = y => 200 - y * 32, minus = n => String(n).replace('-', '−');
+    $('shape-a-n').textContent = minus(a);
+    $('shape-b-n').textContent = minus(b);
+    $('shape-eq').textContent = `y² = x³${term(a, 'x')}${term(b, '')}`;
+    // 找出 f(x) ≥ 0 的區間，端點用二分法求到 y = 0。
+    const root = (lo, hi) => { for (let i = 0; i < 40; i++) { const m = (lo + hi) / 2; if (f(m) < 0 === f(lo) < 0) lo = m; else hi = m; } return (lo + hi) / 2; };
+    const spans = [];
+    let from = f(-4) >= 0 ? -4 : null;
+    for (let i = -400; i < 520; i++) {
+      const x = i / 100, next = (i + 1) / 100;
+      if (f(x) < 0 && f(next) >= 0) from = root(x, next);
+      if (f(x) >= 0 && f(next) < 0 && from !== null) { spans.push([from, root(x, next)]); from = null; }
+    }
+    if (from !== null) spans.push([from, 5.2]);
+    const lines = spans.flatMap(([l, r]) => [1, -1].map(sign => {
+      const points = Array.from({ length: 161 }, (_, i) => {
+        const x = l + (r - l) * (1 - Math.cos(Math.PI * i / 160)) / 2;
+        return `${X(x).toFixed(1)},${Y(sign * Math.sqrt(Math.max(0, f(x)))).toFixed(1)}`;
+      });
+      return `<polyline points="${points.join(' ')}" fill="none" stroke="var(--blue)" stroke-width="4"/>`;
+    }));
+    $('shape').innerHTML = `<rect width="480" height="400" fill="var(--grey)"/>
+      <line x1="0" x2="480" y1="200" y2="200" stroke="var(--line)"/><line x1="190" x2="190" y1="0" y2="400" stroke="var(--line)"/>
+      <text x="468" y="192" text-anchor="end" font-size="17">x</text><text x="200" y="20" font-size="17">y</text>${lines.join('')}`;
+    const bad = 4 * a ** 3 + 27 * b ** 2 === 0;
+    $('shape-say').innerHTML = bad ? '<b class="bad">這一組不能用。</b>曲線有尖角或打結，下面的加法規則會失效。'
+      : a === -3 && b === 3 ? '這就是下面例子用的曲線：a 和 P-384 相同，只是 b 小得多。'
+        : spans.length > 1 ? '這一組會分成兩塊，仍然是一條合法的橢圓曲線。' : '這也是一條合法的橢圓曲線。';
+  }
+  on('shape-a', 'input', shapeDraw);
+  on('shape-b', 'input', shapeDraw);
+  shapeDraw();
+
   /* ---------- 實數曲線：拖曳 P、Q ---------- */
   const LEFT = -2.1038; // x³ − 3x + 3 = 0 的實根，曲線最左端
   const height = x => Math.sqrt(Math.max(0, x ** 3 - 3 * x + 3));
   const px = x => 160 + x * 72, py = y => 220 - y * 40;
-  const real = { P: { x: -1.6, up: true }, Q: { x: .6, up: true }, double: false };
+  const real = { P: { x: -1.2, up: true }, Q: { x: .6, up: true }, double: false };
   const place = ({ x, up }) => ({ x, y: up ? height(x) : -height(x) });
   // 沿著曲線的參數：負數是下半部，正數是上半部，兩端在最左側相接。
   const along = ({ x, up }) => (up ? 1 : -1) * Math.sqrt(x - LEFT);
@@ -237,6 +274,36 @@
   const ring = (P, color, r = 2.4) => `<circle cx="${at(P).x}" cy="${at(P).y}" r="${r}" fill="none" stroke="${color}" stroke-width=".8"/>`;
   const show = P => `(${P.x}, ${P.y})`;
 
+  /* ---------- 從 G 開始，一次加一個 ---------- */
+  const count = { n: 3 };
+  const times = n => n === 1 ? 'G' : `${n}G`;
+  function stepsDraw() {
+    const { n } = count, trail = steps.slice(Math.max(1, n - 4), n + 1);
+    $('steps').innerHTML = board
+      + trail.slice(1).map((P, i) => `<line x1="${at(trail[i]).x}" y1="${at(trail[i]).y}" x2="${at(P).x}" y2="${at(P).y}" stroke="var(--blue)" stroke-width=".5" opacity="${(i + 1) / trail.length}"/>`).join('')
+      + dot(TOY.G, 'var(--ink)') + tag(TOY.G, 'G')
+      + (n > 2 ? dot(steps[n - 1], 'var(--blue)', 1.2) + tag(steps[n - 1], times(n - 1), 'var(--soft)') : '')
+      + (n > 1 ? dot(steps[n], 'var(--blue)', 1.9) + tag(steps[n], times(n), 'var(--blue)') : '');
+    const rows = [];
+    for (let k = Math.max(1, n - 3); k <= n; k++) {
+      const rule = k === 1 ? '起點，寫在標準裡' : k === 2 ? '兩個點相同，用切線：P + P' : '兩個點不同，用直線：P + Q';
+      rows.push(`<li>${rule}<code>${k === 1 ? 'G' : `${k}G = ${times(k - 1)} + G`} = ${show(steps[k])}</code></li>`);
+    }
+    $('steps-list').innerHTML = rows.join('');
+    $('steps-next').disabled = n === 72;
+  }
+  on('steps-next', 'click', () => { count.n = Math.min(72, count.n + 1); stepsDraw(); });
+  on('steps-reset', 'click', () => { count.n = 1; stepsDraw(); });
+  stepsDraw();
+
+  /** 知道私鑰的人怎麼走：先一路加倍，再把需要的幾個加起來。 */
+  function shortcut(k) {
+    const parts = [];
+    for (let power = 64; power; power >>= 1) if (k & power) parts.push(power);
+    const moves = Math.floor(Math.log2(k)) + parts.length - 1;
+    return { parts, moves };
+  }
+
   const walk = { secret: 47, timer: 0, tries: 0 };
   function walkDraw() {
     const k = +$('walk-k').value, trail = steps.slice(Math.max(1, k - 5), k + 1);
@@ -246,7 +313,9 @@
       + trail.slice(1).map((P, i) => `<line x1="${at(trail[i]).x}" y1="${at(trail[i]).y}" x2="${at(P).x}" y2="${at(P).y}" stroke="var(--blue)" stroke-width=".5" opacity="${(i + 1) / trail.length}"/>`).join('')
       + dot(TOY.G, 'var(--ink)') + ring(steps[walk.secret], 'var(--red)') + dot(steps[k], 'var(--blue)', 1.9)
       + (k === 1 ? tag(TOY.G, 'G') : tag(TOY.G, 'G') + tag(steps[k], `${k}·G`, 'var(--blue)'));
-    $('walk-say').textContent = `${k}·G = ${show(steps[k])}`;
+    const { parts, moves } = shortcut(k);
+    $('walk-say').textContent = `公鑰是 ${k}·G = ${show(steps[k])}。`
+      + (k > 3 ? `知道 d 的人只要算 ${moves} 次：一路加倍到 ${parts[0]}G${parts.length > 1 ? `，再把 ${parts.join(' + ')} 加起來` : ''}。` : '');
     if (found) {
       $('walk-game').innerHTML = `<b class="good">找到了，私鑰是 ${k}。</b>${walk.tries ? `試了 ${walk.tries} 次。` : ''}換成 P-384，這樣一步一步試，到宇宙結束也試不完。`;
     } else if (!walk.timer) {
@@ -271,7 +340,7 @@
     walk.timer = setInterval(() => {
       walk.tries++;
       $('walk-k').value = walk.tries;
-      $('walk-game').textContent = `正在試 k = ${walk.tries}…`;
+      $('walk-game').textContent = `正在試 d = ${walk.tries}…`;
       if (walkDraw()) walkStop();
     }, still ? 20 : 70);
   });
