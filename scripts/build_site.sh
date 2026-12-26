@@ -7,6 +7,7 @@ CLAAT=${CLAAT:-$(command -v claat || echo "$HOME/go/bin/claat")}
 
 python3 codelabs/lint_callouts.py codelabs/tutorials/*.md
 python3 scripts/check_snippets.py codelabs/tutorials/*.md
+node scripts/check_interactive.mjs
 
 rm -rf codelabs/generated
 mkdir -p codelabs/generated
@@ -15,4 +16,6 @@ mkdir -p codelabs/generated
 cp -r codelabs/claat-public codelabs/generated/claat-public
 python3 codelabs/apply_devsite_theme.py
 cp codelabs/index.html codelabs/generated/index.html
+# 互動頁是純靜態檔案，不經過 claat。
+cp -r codelabs/interactive/. codelabs/generated/
 echo "完成：codelabs/generated/（執行 scripts/serve.sh 預覽）"

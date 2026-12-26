@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ES384 互動圖解</title>
+<meta name="claude:search" content="ES384 簽章的互動圖解，繁體中文。讀者可以打字看 SHA-384 指紋翻轉、在橢圓曲線上拖曳點、用小曲線逐步算 ECDSA、解出重複使用 k 的私鑰，並對 JWT 驗證端發動攻擊。白底配群青色，附 Rust 範例。也可稱為 ECDSA、P-384、SHA-384 視覺化教學。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Noto+Sans+TC:wght@400;700&family=Noto+Serif+TC:wght@600&family=Spectral:wght@500&display=swap">
+<style>
+:root{color-scheme:light dark;
+  --bg:light-dark(#fff,#0d0e18);--ink:light-dark(#14110f,#eceaf2);--soft:light-dark(#5a5b66,#a5a6b8);
+  --blue:light-dark(#1d2bd8,#95a0ff);--field:#1d2bd8;--grey:light-dark(#eceef3,#1a1c2b);--line:light-dark(#cfd2dc,#34374c);
+  --red:light-dark(#d1290f,#ff7a61);--on:light-dark(#fff,#0d0e18);
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:64px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.75 Inter,"Noto Sans TC",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Spectral,"Noto Serif TC",Georgia,serif;font-weight:500;line-height:1.2;margin:0;text-wrap:balance;word-break:keep-all;overflow-wrap:anywhere}
+h1{font-size:clamp(34px,5vw,52px);line-height:1.08}h2{font-size:clamp(28px,3.6vw,40px)}h3{font-size:22px}
+p{margin:0;max-width:62ch}a{color:var(--blue)}
+section,header,footer{padding:clamp(40px,5vw,72px) max(5vw,16px)}
+section>*,header>*,footer>*{width:100%;max-width:1180px;margin-inline:auto}
+section{display:grid;gap:28px;border-top:1px solid var(--line)}
+section>p{margin-block:-14px 0;max-width:1180px}section>p>span{display:block;max-width:62ch}
+nav{position:sticky;top:0;z-index:2;padding-inline:max(5vw,16px);background:var(--bg);border-bottom:1px solid var(--line)}
+nav div{display:flex;gap:4px;overflow-x:auto;max-width:1180px;margin:auto}
+nav a{flex:none;padding:12px 16px 12px 0;color:var(--ink);text-decoration:none;font-size:15px}nav a:hover{color:var(--blue);text-decoration:underline}
+.two{display:grid;gap:clamp(20px,3vw,44px);grid-template-columns:minmax(0,1fr)}
+@media(min-width:820px){.two{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.wide{grid-template-columns:minmax(0,5fr) minmax(0,6fr)}}
+.stack{display:grid;gap:16px;align-content:start}
+.row{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
+svg{display:block;width:100%;height:auto}
+svg text{font-family:Inter,"Noto Sans TC",sans-serif;fill:var(--ink)}
+label{display:block;font-size:15px;font-weight:600}
+input[type=text],textarea{width:100%;font:16px/1.5 var(--mono);padding:10px 12px;color:var(--ink);background:var(--bg);border:1px solid var(--soft);border-radius:4px}
+textarea{resize:vertical}
+input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--blue)}
+input[type=checkbox],input[type=radio]{width:20px;height:20px;margin:0;accent-color:var(--blue)}
+.check{display:flex;gap:10px;align-items:center;min-height:44px;font-weight:400;font-size:16px}
+button{font:600 15px/1.2 Inter,"Noto Sans TC",sans-serif;min-height:44px;padding:8px 16px;border:1px solid var(--blue);border-radius:4px;background:var(--bg);color:var(--blue);cursor:pointer}
+button:hover{background:var(--grey)}button[aria-pressed=true],button.main{background:var(--blue);color:var(--on)}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+output,.say{font-size:16px}b.n{font:500 30px/1.1 Spectral,serif;color:var(--blue)}
+code,.hex{font-family:var(--mono);font-size:14px;overflow-wrap:anywhere}
+pre{margin:0;padding:16px;overflow-x:auto;background:var(--grey);border-radius:4px;line-height:1.6}pre code{overflow-wrap:normal;font-size:13.5px}
+pre i{font-style:normal;color:var(--soft)}
+figure{margin:0;display:grid;gap:10px;align-content:start}figcaption{font-size:14px;color:var(--soft)}
+.code{display:grid;gap:6px;align-content:start}.code>div{display:flex;justify-content:space-between;align-items:center;gap:8px;font-weight:600;font-size:15px}
+.code button{min-height:36px;padding:4px 12px;font-size:14px}
+.on{fill:var(--ink)}.hot{fill:var(--blue)}.bad{color:var(--red)}.good{color:var(--blue)}mark{background:none;color:var(--red);font-weight:600}
+/* 嵌入其他網站時，只顯示 ?part= 指定的元件 */
+[hidden]{display:none!important}.embed section{padding:16px;border:0;gap:20px}.embed header{padding:24px 16px}
+@media(min-width:620px){.embed .two{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px}}
+/* 首屏 */
+header{background:var(--field);color:#fff}
+header .two{align-items:center}header label{color:#fff}header p{font-size:18px}
+header input[type=text]{border-color:#fff;background:#fff;color:#14110f;font-size:18px}
+header button{background:transparent;color:#fff;border-color:#fff}header button:hover{background:#fff;color:#1d2bd8}
+header :focus-visible{outline-color:#fff}
+.machine{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.machine figure:first-child{grid-column:1/-1}
+.machine figcaption{color:#fff;font-size:15px}.machine svg{background:#1622b0}
+.machine .on{fill:#fff}.machine .hot{fill:#fff}
+/* 名字 */
+.name{display:grid;gap:0;grid-template-columns:minmax(0,1fr)}
+.name>div{padding:18px 0;border-top:3px solid var(--ink);display:grid;gap:6px;align-content:start}
+.name strong{font:500 30px/1.1 Spectral,serif}
+@media(min-width:820px){.name{grid-template-columns:repeat(3,minmax(0,1fr));column-gap:32px}}
+table{border-collapse:collapse;width:100%}td,th{text-align:left;white-space:nowrap;padding:10px 12px 10px 0;border-bottom:1px solid var(--line);font-size:15px}
+tr.pick td{color:var(--blue);font-weight:600}
+/* SHA */
+.chars{display:flex;flex-wrap:wrap;gap:4px}.chars button{min-width:36px;padding:4px;font-family:var(--mono)}
+.bits{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:4px;max-width:420px}.bits button{padding:4px 0;font-family:var(--mono);font-size:18px}
+.cut{display:flex;font-size:14px;line-height:1.4}.cut div{padding:12px;background:var(--blue);color:var(--on);flex:3}.cut div+div{flex:1;background:var(--grey);color:var(--soft)}
+/* 曲線 */
+.drag{cursor:grab;touch-action:none}.drag:focus-visible{outline:none;stroke:var(--red);stroke-width:4}
+.bar{display:grid;grid-template-columns:72px minmax(0,1fr);gap:4px 12px;align-items:center}
+.track{position:relative;height:44px;background:var(--grey)}.track>div{height:100%;background:var(--blue);transition:width .15s}.track>div.broken{background:var(--red)}
+.track>span{position:absolute;inset:0 auto 0 10px;display:flex;align-items:center;font-weight:600;color:var(--on);white-space:nowrap}
+.track>em{position:absolute;top:-6px;bottom:-6px;width:0;border-left:2px dashed var(--ink)}
+/* ECDSA */
+ol{margin:0;padding:0;list-style:none;display:grid;gap:10px}ol li{padding:10px 14px;background:var(--grey);border-radius:4px;font-size:15px}
+ol li code{display:block;font-size:15px}
+.verdict{font:500 24px/1.3 Spectral,"Noto Serif TC",serif}
+/* token */
+.token{font:14px/1.7 var(--mono);overflow-wrap:anywhere;padding:16px;background:var(--grey);border-radius:4px}
+.token span:nth-child(1){color:var(--soft)}.token span:nth-child(2){color:var(--ink)}.token span:nth-child(3){color:var(--blue);font-weight:600}
+.bytes{display:grid;grid-template-columns:repeat(24,minmax(0,1fr));gap:2px}.bytes i{aspect-ratio:1;background:var(--blue)}.bytes i.s{background:var(--ink)}.bytes i.x{background:var(--red)}
+.judge{padding:18px;border:2px solid var(--line);border-radius:4px;display:grid;gap:8px;align-content:start}
+.judge.pass{border-color:var(--red)}.judge.fair{border-color:var(--blue)}
+.cost{display:grid;gap:18px}.cost>div{display:grid;gap:4px}.cost .track{height:28px}.cost .track>span{font-size:14px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+
+<header data-part="hero">
+  <div class="two wide">
+    <div class="stack">
+      <h1>ES384 互動圖解</h1>
+      <p>簽章保證兩件事：內容沒被改過，而且是持有私鑰的人簽的。打字試試看，每按一個鍵，瀏覽器就用真正的 P-384 重新簽一次。</p>
+      <div><label for="hero-msg">要簽的訊息</label>
+      <input id="hero-msg" type="text" maxlength="200" value="付款 100 元給小明" autocomplete="off" spellcheck="false"></div>
+      <div class="row"><button id="hero-tweak">把 100 改成 900</button></div>
+      <p id="hero-say" aria-live="polite">&nbsp;</p>
+    </div>
+    <div class="machine">
+      <figure><svg id="hero-hash" viewBox="0 0 48 8" shape-rendering="crispEdges" role="img" aria-label="SHA-384 指紋的 384 個位元"></svg><figcaption>SHA-384 指紋，384 位元。白格是 1。</figcaption></figure>
+      <figure><svg id="hero-r" viewBox="0 0 24 16" shape-rendering="crispEdges" role="img" aria-label="簽章前半 r 的 384 個位元"></svg><figcaption>簽章前半 r：P-384 上一個點的 x 座標</figcaption></figure>
+      <figure><svg id="hero-s" viewBox="0 0 24 16" shape-rendering="crispEdges" role="img" aria-label="簽章後半 s 的 384 個位元"></svg><figcaption>簽章後半 s：ECDSA 把指紋和私鑰綁在一起</figcaption></figure>
+    </div>
+  </div>
+</header>
+
+<nav aria-label="章節"><div>
+  <a href="#name">名字</a><a href="#sha">SHA-384</a><a href="#curve">P-384</a><a href="#ecdsa">ECDSA</a><a href="#token">放進 JWT</a><a href="#attack">攻擊實驗</a><a href="#choose">該用嗎</a>
+</div></nav>
+
+<section id="name">
+  <h2>ES384 是一份配方的名字</h2>
+  <p><span>它不是新的演算法，只是規定「這三樣一起用」。少了哪一樣，簽章都不成立。</span></p>
+  <div class="name">
+    <div><strong>SHA-384</strong><b>先壓成指紋</b><p>不管訊息多長，都變成 384 個位元。訊息改一點點，指紋就完全不同。</p></div>
+    <div><strong>P-384</strong><b>再找一個單行道</b><p>一條橢圓曲線。從私鑰算出公鑰很快，從公鑰倒推私鑰，沒有人做得到。</p></div>
+    <div><strong>ECDSA</strong><b>最後照步驟簽名</b><p>規定怎麼用私鑰、指紋和曲線算出兩個數字 r、s，以及別人怎麼用公鑰檢查。</p></div>
+  </div>
+  <table>
+    <tr><th>名字</th><th>曲線</th><th>雜湊</th><th>簽章大小</th></tr>
+    <tr><td>ES256</td><td>P-256</td><td>SHA-256</td><td>64 bytes</td></tr>
+    <tr class="pick"><td>ES384</td><td>P-384</td><td>SHA-384</td><td>96 bytes</td></tr>
+    <tr><td>ES512</td><td>P-521</td><td>SHA-512</td><td>132 bytes</td></tr>
+  </table>
+  <p><span>開頭的 ES 就是 ECDSA，數字是雜湊的長度。曲線沒有寫在名字裡，由標準指定，所以 ES512 配的是 P-521，不是打錯字。</span></p>
+</section>
+
+<section id="sha">
+  <h2>SHA-384：改一個位元，指紋就面目全非</h2>
+  <p><span>選一個字，翻轉它的任一個位元，再拖動回合數，看差異怎麼從 1 個位元擴散到整個內部狀態。</span></p>
+  <div class="two" data-part="sha">
+    <div class="stack">
+      <div><label for="sha-msg">訊息</label><input id="sha-msg" type="text" maxlength="24" value="pay alice 100" autocomplete="off" spellcheck="false"></div>
+      <div><label>選一個位元組</label><div class="chars" id="sha-chars"></div></div>
+      <div><label>點一下就翻轉</label><div class="bits" id="sha-bits"></div></div>
+      <div><label for="sha-round">回合：<span id="sha-round-n">6</span> / 80</label><input id="sha-round" type="range" min="0" max="80" value="6"></div>
+      <div class="row"><button id="sha-play">從頭播放</button></div>
+    </div>
+    <div class="stack">
+      <figure><svg id="sha-state" viewBox="0 0 64 8" shape-rendering="crispEdges" role="img" aria-label="兩則訊息的內部狀態差異"></svg>
+      <figcaption>內部狀態共 512 位元，每列是一個 64 位元的暫存器。藍格是兩則訊息不同的位元。</figcaption></figure>
+      <p class="say" id="sha-say" aria-live="polite"></p>
+      <figure><svg id="sha-chart" viewBox="0 0 480 170" role="img" aria-label="每一回合後不同的位元數"></svg><figcaption>每一回合後，不同的位元數。大約第 7 回合就接近一半，之後繼續攪拌到第 80 回合。</figcaption></figure>
+    </div>
+  </div>
+  <div class="two" data-part="sha">
+    <div class="stack">
+      <h3>最後的指紋</h3>
+      <div><label>原本</label><div class="hex" id="sha-a"></div></div>
+      <div><label>翻轉後（紅字是不同的地方）</label><div class="hex" id="sha-b"></div></div>
+      <p id="sha-final"></p>
+    </div>
+    <div class="stack">
+      <h3>384 是「故意少給」的結果</h3>
+      <div class="cut"><div>輸出 384 位元</div><div>丟掉 128</div></div>
+      <p>SHA-384 和 SHA-512 用同一套引擎，只是起始值不同，而且最後丟掉 128 位元。攻擊者看不到完整的內部狀態，就不能接在後面繼續算，這擋掉了 SHA-256 和 SHA-512 都有的<b>長度延伸攻擊</b>。</p>
+    </div>
+  </div>
+  <div class="code"><div><span>Rust：src/inside.rs</span><button>複製</button></div><pre><code data-src="examples/es384-jwt/src/inside.rs">/// 第一步：SHA-384 把任意長度的訊息變成 48 bytes 的指紋。
+pub fn fingerprint(message: &amp;[u8]) -&gt; [u8; 48] {
+    Sha384::digest(message).into()
+}</code></pre></div>
+</section>
+
+<section id="curve">
+  <h2>P-384：走過去很容易，走回來沒辦法</h2>
+  <p><span>橢圓曲線上可以定義「加法」。只要會這一招，就能做出單行道。</span></p>
+  <div class="two" data-part="add">
+    <figure>
+      <svg id="real" viewBox="0 30 480 380" role="img" aria-label="橢圓曲線加法"></svg>
+      <figcaption>y² = x³ − 3x + 3。拖曳 P 和 Q，或用 Tab 選取後按方向鍵。</figcaption>
+    </figure>
+    <div class="stack">
+      <h3>點的加法</h3>
+      <p>通過 P 和 Q 畫一條直線，它會再碰到曲線一次。把那個點上下翻轉，就是 P + Q。</p>
+      <p>P 加自己時，改用切線。這樣就能算 2P、3P、4P，一直加下去。</p>
+      <div class="row"><button id="real-add" aria-pressed="true">P + Q</button><button id="real-dbl" aria-pressed="false">P + P</button></div>
+      <p id="real-say" aria-live="polite"></p>
+    </div>
+  </div>
+  <div class="two" data-part="walk">
+    <figure>
+      <svg id="walk" viewBox="-3 -3 67 67" role="img" aria-label="有限體上的曲線點"></svg>
+      <figcaption>同一條公式，但只用 0 到 60 的整數，超過就除以 61 取餘數。曲線變成 72 個散落的點。</figcaption>
+    </figure>
+    <div class="stack">
+      <h3>從 G 出發，走 k 步</h3>
+      <p>G 是大家約定好的起點。k 是私鑰，走到的位置就是公鑰。拖動看看：k 每加 1，位置都亂跳，看不出規律。</p>
+      <div><label for="walk-k">k = <span id="walk-n">1</span></label><input id="walk-k" type="range" min="1" max="72" value="9"></div>
+      <p id="walk-say" aria-live="polite"></p>
+      <h3>換你當攻擊者</h3>
+      <p>紅圈是別人的公鑰。你猜得出他走了幾步嗎？</p>
+      <div class="row"><button id="walk-new">換一題</button><button id="walk-force" class="main">暴力破解</button></div>
+      <p id="walk-game" aria-live="polite"></p>
+    </div>
+  </div>
+  <div class="two" data-part="margin">
+    <div class="stack">
+      <h3>P-384 的「384」換來什麼</h3>
+      <p>上面的曲線最多試 72 次。P-384 的點大約有 2³⁸⁴ 個，已知最好的方法仍要約 2¹⁹² 步。</p>
+      <p>假如有人找到更好的攻擊呢？拖動滑桿，把攻擊者變強。虛線是 2⁸⁰ 步，約等於比特幣全網 20 分鐘的計算次數（以每秒 10²¹ 次估算）。</p>
+      <div><label for="gap">攻擊只需要「點數」的 <span id="gap-n">0.50</span> 次方</label><input id="gap" type="range" min="20" max="50" value="50"></div>
+      <label class="check" for="quantum"><input id="quantum" type="checkbox">攻擊者有大型量子電腦</label>
+    </div>
+    <div class="stack">
+      <div class="bar" id="gap-bars"></div>
+      <p id="gap-say" aria-live="polite"></p>
+      <p style="font-size:14px;color:var(--soft)">0.50 是目前公開已知的最佳傳統攻擊。更小的數字是假設，不代表真的存在這種攻擊。</p>
+    </div>
+  </div>
+  <div class="code"><div><span>Rust：src/inside.rs</span><button>複製</button></div><pre><code data-src="examples/es384-jwt/src/inside.rs">/// 第二步：在 P-384 上把基準點 G 加 `scalar` 次。正著算很快，反推做不到。
+pub fn walk_from_generator(scalar: &amp;Scalar) -&gt; ProjectivePoint {
+    ProjectivePoint::GENERATOR * scalar
+}</code></pre></div>
+</section>
+
+<section id="ecdsa">
+  <h2>ECDSA：不交出私鑰，也能證明你有私鑰</h2>
+  <p><span>用剛才的小曲線，每個數字都看得見。真正的 ES384 步驟完全相同，只是每個數字長達 116 位。r 和 s 的運算都除以 73 取餘數。</span></p>
+  <div class="two" data-part="ecdsa">
+    <figure>
+      <svg id="sig" viewBox="-3 -3 67 67" role="img" aria-label="簽章與驗證走到的點"></svg>
+      <figcaption>實心點是簽章時走到的 R，紅圈是驗證時走到的 X。兩者重合，簽章就成立。</figcaption>
+    </figure>
+    <div class="stack">
+      <div><label for="sig-d">私鑰 d = <span id="sig-d-n"></span>（只有簽署者知道）</label><input id="sig-d" type="range" min="1" max="72" value="25"></div>
+      <div><label for="sig-k">一次性祕密 k = <span id="sig-k-n"></span>（用完就丟）</label><input id="sig-k" type="range" min="1" max="72" value="14"></div>
+      <div><label for="sig-z">訊息指紋 z = <span id="sig-z-n"></span></label><input id="sig-z" type="range" min="0" max="72" value="40"></div>
+      <label class="check" for="sig-tamper"><input id="sig-tamper" type="checkbox">簽完之後，偷偷把訊息換掉（z 加 1）</label>
+      <p class="verdict" id="sig-verdict" aria-live="polite"></p>
+    </div>
+  </div>
+  <div class="two" data-part="ecdsa">
+    <div class="stack"><h3>簽章：需要 d 和 k</h3><ol id="sig-steps"></ol></div>
+    <div class="stack"><h3>驗證：只需要公鑰 Q</h3><ol id="ver-steps"></ol></div>
+  </div>
+  <p><span>為什麼會重合？s 裡面藏著 d 和 k。驗證時的除法剛好讓 d 抵消，只剩下 k·G，也就是 R。不知道 d 的人，湊不出能抵消的 s。</span></p>
+  <div class="code"><div><span>Rust：src/inside.rs</span><button>複製</button></div><pre><code data-src="examples/es384-jwt/src/inside.rs">/// 第三步：ECDSA 簽章。`k` 必須保密，而且每次都不同。
+///
+/// 回傳 `None` 表示這個 `k` 剛好不能用，要換一個。
+pub fn sign(private_key: &amp;Scalar, k: &amp;Scalar, message: &amp;[u8]) -&gt; Option&lt;(Scalar, Scalar)&gt; {
+    let z = to_scalar(&amp;fingerprint(message));
+    let r = x_coordinate(&amp;walk_from_generator(k));
+    let k_inverse: Scalar = Option::from(k.invert())?;
+    let s = k_inverse * (z + r * private_key);
+    let usable = !bool::from(r.is_zero() | s.is_zero());
+    usable.then_some((r, s))
+}</code></pre></div>
+  <div class="code"><div><span>Rust：src/inside.rs</span><button>複製</button></div><pre><code data-src="examples/es384-jwt/src/inside.rs">/// 驗證只需要公鑰：兩條路走到同一個點，簽章就成立。
+pub fn verify(public_key: &amp;ProjectivePoint, message: &amp;[u8], (r, s): (Scalar, Scalar)) -&gt; bool {
+    let z = to_scalar(&amp;fingerprint(message));
+    let Some(s_inverse) = Option::&lt;Scalar&gt;::from(s.invert()) else {
+        return false;
+    };
+    let point = walk_from_generator(&amp;(z * s_inverse)) + *public_key * (r * s_inverse);
+    !bool::from(r.is_zero()) &amp;&amp; x_coordinate(&amp;point) == r
+}</code></pre></div>
+
+  <h3 style="font-size:28px">k 用兩次，私鑰就沒了</h3>
+  <p><span>這裡用的是真正的 P-384。選「重複使用」，再按下按鈕，你會從兩個簽章直接算出私鑰。Sony PS3 的簽章金鑰就是這樣洩漏的。</span></p>
+  <div class="two" data-part="reuse">
+    <div class="stack">
+      <div class="row" role="group" aria-label="k 的產生方式"><button id="k-safe" aria-pressed="false">每次推導新的 k</button><button id="k-same" aria-pressed="true">重複使用同一個 k</button></div>
+      <div><label for="k-m1">訊息一</label><input id="k-m1" type="text" value="付款 100 元" autocomplete="off"></div>
+      <div><label for="k-m2">訊息二</label><input id="k-m2" type="text" value="付款 200 元" autocomplete="off"></div>
+      <div class="row"><button class="main" id="k-steal">從兩個簽章算出私鑰</button></div>
+    </div>
+    <div class="stack">
+      <div><label>簽章一的 r</label><div class="hex" id="k-r1"></div></div>
+      <div><label>簽章二的 r</label><div class="hex" id="k-r2"></div></div>
+      <p id="k-hint"></p>
+      <div id="k-result" aria-live="polite"></div>
+    </div>
+  </div>
+  <div class="code"><div><span>Rust：src/inside.rs</span><button>複製</button></div><pre><code data-src="examples/es384-jwt/src/inside.rs">/// 同一個 `k` 簽了兩則訊息，任何人都能算出私鑰。
+pub fn steal_private_key(
+    (first, (r, s1)): (&amp;[u8], (Scalar, Scalar)),
+    (second, (_, s2)): (&amp;[u8], (Scalar, Scalar)),
+) -&gt; Option&lt;Scalar&gt; {
+    let (z1, z2) = (
+        to_scalar(&amp;fingerprint(first)),
+        to_scalar(&amp;fingerprint(second)),
+    );
+    let k = (z1 - z2) * Option::&lt;Scalar&gt;::from((s1 - s2).invert())?;
+    let r_inverse: Scalar = Option::from(r.invert())?;
+    Some((s1 * k - z1) * r_inverse)
+}</code></pre></div>
+</section>
+
+<section id="token">
+  <h2>放進 JWT：簽章固定是 96 bytes</h2>
+  <p><span>JWT 有三段：標頭、內容、簽章。前兩段只是編碼，誰都讀得到。改改看內容，只有後兩段會變。</span></p>
+  <div class="two" data-part="jwt">
+    <div class="stack">
+      <div><label for="jwt-body">內容</label><textarea id="jwt-body" rows="4" spellcheck="false">{"sub":"alice","role":"user","aud":"orders-api"}</textarea></div>
+      <div class="token" id="jwt-token"></div>
+    </div>
+    <div class="stack">
+      <div class="row" role="group" aria-label="簽章格式"><button id="fmt-raw" aria-pressed="true">JWT 格式</button><button id="fmt-der" aria-pressed="false">OpenSSL 的 DER 格式</button><button id="fmt-again">換一個 k 再簽</button></div>
+      <div class="bytes" id="fmt-bytes" role="img" aria-label="簽章的每個位元組"></div>
+      <p id="fmt-say" aria-live="polite"></p>
+    </div>
+  </div>
+  <div class="code"><div><span>Rust：src/jws.rs</span><button>複製</button></div><pre><code data-src="examples/es384-jwt/src/jws.rs">/// 產生 `base64url(標頭).base64url(內容).base64url(R || S)`。
+pub fn sign(payload: &amp;[u8], key: &amp;SigningKey) -&gt; String {
+    let header = URL_SAFE_NO_PAD.encode(HEADER);
+    let payload = URL_SAFE_NO_PAD.encode(payload);
+    let signing_input = format!("{header}.{payload}");
+    // `sign` 內部先算 SHA-384，再做 P-384 ECDSA。
+    let signature: Signature = key.sign(signing_input.as_bytes());
+    let signature = URL_SAFE_NO_PAD.encode(signature.to_bytes());
+    format!("{signing_input}.{signature}")
+}</code></pre></div>
+</section>
+
+<section id="attack">
+  <h2>攻擊實驗：數學沒壞，驗證端也可能放行</h2>
+  <p><span>你是攻擊者，手上只有公鑰和 alice 的 token，目標是變成管理員。左邊的驗證端照 token 說的做，右邊的照自己的設定做。</span></p>
+  <div class="row" id="atk-list" data-part="attack" role="group" aria-label="攻擊手法"></div>
+  <p id="atk-how" data-part="attack" aria-live="polite"></p>
+  <div class="two" data-part="attack">
+    <div class="stack">
+      <div><label>送出的標頭</label><div class="token" id="atk-head"></div></div>
+      <div><label>送出的內容</label><div class="token" id="atk-body"></div></div>
+    </div>
+    <div class="two">
+      <div class="judge" id="atk-naive"></div>
+      <div class="judge" id="atk-strict"></div>
+    </div>
+  </div>
+  <p><span>右邊的規則只有一條：<b>演算法和公鑰都由驗證端決定，token 說的不算。</b>Rust 版本再加上簽發者、受眾、有效期限和 token 種類的檢查：</span></p>
+  <div class="code"><div><span>Rust：src/verifier.rs</span><button>複製</button></div><pre><code data-src="examples/es384-jwt/src/verifier.rs">    pub fn verify(&amp;self, token: &amp;str) -&gt; Result&lt;VerifiedToken, Rejection&gt; {
+        let header = jsonwebtoken::decode_header(token).map_err(Rejection::Invalid)?;
+        if header.typ.as_deref() != Some(ACCESS_TOKEN_TYPE) {
+            return Err(Rejection::WrongType);
+        }
+        // 只用 kid 查本機的信任清單。標頭裡的 jwk、jku、x5c 一律不看。
+        let kid = header.kid.ok_or(Rejection::UnknownKey)?;
+        let trusted = self.keys.get(&amp;kid).ok_or(Rejection::UnknownKey)?;
+        // 演算法由金鑰決定；token 的 alg 不一致就會被拒絕。
+        let token = jsonwebtoken::decode::&lt;Claims&gt;(token, &amp;trusted.key, &amp;trusted.validation)
+            .map_err(Rejection::Invalid)?;
+        Ok(VerifiedToken {
+            claims: token.claims,
+            algorithm: token.header.alg,
+        })
+    }</code></pre></div>
+</section>
+
+<section id="choose">
+  <h2>該用 ES384 嗎：可以，但當成中繼站</h2>
+  <div class="two">
+    <div class="stack">
+      <p><b>為什麼離開 ES256。</b>2026 年 12 月，<a href="https://cheatsheetseries.owasp.org/cheatsheets/JSON_Web_Token_Cheat_Sheet.html">OWASP</a> 建議停用 P-256。起因是<a href="https://www.schneier.com/blog/archives/2026/12/nsa-urging-transition-to-post-quantum-cryptography.html">一則二手消息</a>和<a href="https://words.filippo.io/nsa-advisory/">專家推論</a>，目前沒有公開的攻擊方法，這是預防措施。</p>
+      <p><b>為什麼先到 ES384。</b>P-384 的安全餘裕大得多，現有的 JWT 函式庫也大多支援。<a href="https://www.aha.org/system/files/media/file/2026/12/national-security-agency-cybersecurity-advisory-immediate-actions-to-push-toward-post-quantum-december-2026.pdf">NSA 公告</a>附錄指定的 ECDSA 曲線和雜湊，也正是 P-384 和 SHA-384。</p>
+      <p><b>為什麼不能停在這裡。</b>大型量子電腦一旦出現，所有橢圓曲線都會失效。下一站是 ML-DSA，JWT 的用法已由 <a href="https://www.rfc-editor.org/rfc/rfc9964.html">RFC 9964</a> 訂定。</p>
+      <p><b>換的時候，先升級驗證端，再換簽發端。</b>等舊 token 全部過期，就停止接受 ES256。</p>
+    </div>
+    <div class="cost" id="cost"></div>
+  </div>
+</section>
+
+<footer style="border-top:1px solid var(--line)">
+  <div class="stack" style="font-size:15px;color:var(--soft)">
+    <p>頁面上的金鑰由你的瀏覽器臨時產生，重新整理就消失，不會傳到任何地方。這裡的計算程式是為了教學而寫，不要拿來保護真的資料。</p>
+    <p>計算結果以 RFC 6979 與 Wycheproof 的 280 筆標準向量檢查。Rust 程式節錄自<a href="https://github.com/tedmax100/rust-practice/tree/main/examples/es384-jwt">範例專案</a>，由 CI 編譯與測試；下載後執行 <code>cargo test</code> 就能重跑。</p>
+  </div>
+</footer>
+
+<script>
+{
+  // 供其他網站以 iframe 嵌入：?part=sha、add、walk、margin、ecdsa、reuse、jwt、attack 或 hero。
+  const part = new URLSearchParams(location.search).get('part');
+  const keep = [...document.querySelectorAll('[data-part]')].filter(e => e.dataset.part === part);
+  const trim = node => {
+    for (const child of node.children) {
+      if (keep.includes(child)) continue;
+      if (keep.some(e => child.contains(e))) trim(child);
+      else child.hidden = true;
+    }
+  };
+  if (keep.length) {
+    document.body.classList.add('embed');
+    trim(document.body);
+  }
+}
+</script>
+<script src="crypto.js"></script>
+<script src="app.js"></script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>
