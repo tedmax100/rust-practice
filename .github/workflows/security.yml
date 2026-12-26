@@ -41,12 +41,14 @@ jobs:
         run: |
           cargo audit
           cargo audit -f examples/async-tokio/Cargo.lock
+          cargo audit -f examples/es384-jwt/Cargo.lock
 
       # 漏洞、授權、禁用套件與依賴來源，規則見 deny.toml。
       - name: cargo deny
         run: |
           cargo deny check
           cargo deny --manifest-path examples/async-tokio/Cargo.toml check
+          cargo deny --manifest-path examples/es384-jwt/Cargo.toml check
 
       # 找出沒用到的依賴（類似 go mod tidy 的清理效果）。
       - name: cargo machete
