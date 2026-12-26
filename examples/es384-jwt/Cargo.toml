@@ -11,6 +11,7 @@ jsonwebtoken = { version = "12", features = ["aws_lc_rs"] }
 # 只用來手寫 JWS 與交叉比對。README 註明未經獨立稽核，不放在正式驗證路徑。
 p384 = "0.14"
 serde = { version = "1", features = ["derive"] }
+sha2 = "0.11"
 
 [dev-dependencies]
 aws-lc-rs = "1"
