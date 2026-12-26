@@ -2,6 +2,7 @@
   "rust-analyzer.check.command": "clippy",
   "rust-analyzer.linkedProjects": [
     "Cargo.toml",
-    "examples/async-tokio/Cargo.toml"
+    "examples/async-tokio/Cargo.toml",
+    "examples/es384-jwt/Cargo.toml"
   ]
 }

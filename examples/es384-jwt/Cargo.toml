@@ -1,0 +1,34 @@
+[package]
+name = "es384-jwt"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+base64 = "0.23"
+# aws_lc_rs：正式驗證路徑使用 AWS-LC。另一個選項 rust_crypto 會連帶引入 rsa 等用不到的套件。
+jsonwebtoken = { version = "12", features = ["aws_lc_rs"] }
+# 只用來手寫 JWS 與交叉比對。README 註明未經獨立稽核，不放在正式驗證路徑。
+p384 = "0.14"
+serde = { version = "1", features = ["derive"] }
+
+[dev-dependencies]
+aws-lc-rs = "1"
+# 測試 ES256 遷移與降級攻擊時，用來產生 P-256 金鑰。
+p256 = "0.14"
+serde_json = "1"
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[lints.clippy]
+wildcard_imports = "warn"
+enum_glob_use = "warn"
+unwrap_used = "warn"
+fn_params_excessive_bools = "warn"
+redundant_clone = "warn"
+clone_on_ref_ptr = "warn"
+missing_panics_doc = "warn"
+missing_errors_doc = "warn"
+len_without_is_empty = "warn"
+new_without_default = "warn"

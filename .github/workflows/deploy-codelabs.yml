@@ -46,11 +46,15 @@ jobs:
           cargo fmt --check
           cargo clippy --all-targets -- -D warnings
           cargo test
-          # 教學引用的範例專案（含外部依賴 tokio）也要通過同樣的檢查。
-          cd examples/async-tokio
-          cargo fmt --check
-          cargo clippy --all-targets -- -D warnings
-          cargo test
+          # 教學引用的範例專案（含外部依賴）也要通過同樣的檢查。
+          for example in examples/async-tokio examples/es384-jwt; do
+            (
+              cd "$example"
+              cargo fmt --check
+              cargo clippy --all-targets -- -D warnings
+              cargo test
+            )
+          done
 
       # 內含：callout lint、範例程式 rustfmt/clippy 檢查、claat 匯出、主題。
       - name: Build site
