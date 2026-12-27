@@ -1320,12 +1320,12 @@ jobs:
           - os: windows-latest
             target: x86_64-pc-windows-msvc
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: rustup target add ${{ matrix.target }}
       - if: contains(matrix.target, 'musl')
         run: sudo apt-get update && sudo apt-get install -y musl-tools
       - run: cargo build --release --locked --target ${{ matrix.target }}
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: rust_practice-${{ matrix.target }}
           path: target/${{ matrix.target }}/release/rust_practice${{ runner.os == 'Windows' && '.exe' || '' }}
@@ -1341,7 +1341,7 @@ Go 與 Rust 的容器化想法相同：編譯器只留在建置階段，最終�
 
 ```dockerfile
 # syntax=docker/dockerfile:1
-FROM rust:1.78 AS builder
+FROM rust:1.100-bookworm AS builder
 WORKDIR /app
 COPY Cargo.toml Cargo.lock ./
 COPY src ./src
@@ -1359,7 +1359,7 @@ ENTRYPOINT ["/rust_practice"]
 
 ```dockerfile
 # syntax=docker/dockerfile:1
-FROM rust:1.78 AS builder
+FROM rust:1.100-bookworm AS builder
 RUN rustup target add x86_64-unknown-linux-musl
 WORKDIR /app
 COPY Cargo.toml Cargo.lock ./
@@ -1380,9 +1380,9 @@ ENTRYPOINT ["/rust_practice"]
 | 映像 | 基底 | 大小 |
 |------|------|------|
 | `rust-practice:glibc` | `distroless/cc-debian12` | 24.1 MB |
-| `rust-practice:musl` | `scratch` | 3.98 MB |
+| `rust-practice:musl` | `scratch` | 546 kB |
 
-兩個映像都能正常執行並輸出程式內容。
+兩個映像都能正常執行並輸出程式內容。工具鏈也會影響大小：同一份程式用 `rust:1.78` 建置，musl 版是 3.98 MB。
 
 ### 與 Go 容器化的差異
 
@@ -1396,7 +1396,8 @@ ENTRYPOINT ["/rust_practice"]
 
 - 建置時加 `--locked`，與 `Cargo.lock` 不一致就失敗，防止依賴被悄悄更新。
 - Dependabot 的 `docker` 生態可以追蹤 Dockerfile 的基底映像版本。
-- `rust:1.78` 這類固定版本的基底映像能讓建置可重現；升級由 Dependabot 提醒。
+- `rust:1.100-bookworm` 這類固定版本的基底映像能讓建置可重現；升級由 Dependabot 提醒。
+- 建置與執行階段要用同一版 Debian。只寫 `rust:1.100` 會是 Debian 13，它的 glibc 比 `distroless/cc-debian12` 新，用到新函式時會在執行時才失敗。
 
 ## CI 與供應鏈安全：golangci-lint 與 govulncheck
 Duration: 12
@@ -1504,7 +1505,7 @@ jobs:
   audit:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: taiki-e/install-action@v2
         with:
           tool: cargo-audit,cargo-deny,cargo-machete
