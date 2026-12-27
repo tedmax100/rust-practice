@@ -47,7 +47,7 @@ jobs:
           cargo clippy --all-targets -- -D warnings
           cargo test
           # 教學引用的範例專案（含外部依賴）也要通過同樣的檢查。
-          for example in examples/async-tokio examples/es384-jwt; do
+          for example in examples/async-tokio examples/es384-jwt examples/todo; do
             (
               cd "$example"
               cargo fmt --check

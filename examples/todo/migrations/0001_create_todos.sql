@@ -1,0 +1,6 @@
+-- AUTOINCREMENT：刪除後的 id 不會再被使用，避免過期的畫面刪錯別的項目。
+CREATE TABLE todos (
+    id    INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+    title TEXT    NOT NULL,
+    done  BOOLEAN NOT NULL DEFAULT FALSE
+);

@@ -26,6 +26,14 @@ Rust 實戰與進階教學系列，所有教學範例皆嚴格遵循 [Google Rus
 | **安全的代價：揭秘 Rust 效能（一）** | 探討記憶體安全代價、動態邊界檢查與自動向量化瓶頸，以及零 unsafe 榨乾 CPU 的五大實戰技巧。 | [進入課程 ➔](https://tedmax100.github.io/rust-practice/rust-performance-safety/) |
 | **Rust 效能提升技巧與慣用法（二）** | 寫出編譯器最愛的零成本抽象：迭代器消除邊界檢查、裸切片別名分析、Buffer 重用與結構體記憶體重排。 | [進入課程 ➔](https://tedmax100.github.io/rust-practice/rust-performance-idioms/) |
 
+### 🧪 可以直接執行的範例
+
+| 範例 | 內容 |
+|---|---|
+| [`examples/todo`](examples/todo) | 待辦清單：axum + SQLx 的 Web API，加上 Ratatui 終端機介面 |
+| [`examples/async-tokio`](examples/async-tokio) | tokio 的並發模式，對照 goroutine 與 channel |
+| [`examples/es384-jwt`](examples/es384-jwt)、[`examples/es384-jwt-go`](examples/es384-jwt-go) | ES384 JWT 的簽發與驗證，Rust 與 Go 版本 |
+
 ---
 
 ## 🛠 專案特色

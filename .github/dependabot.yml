@@ -15,6 +15,11 @@ updates:
     directory: /examples/es384-jwt
     schedule:
       interval: weekly
+  # 待辦清單範例（axum、SQLx、Ratatui）
+  - package-ecosystem: cargo
+    directory: /examples/todo
+    schedule:
+      interval: weekly
   # ES384 JWT 的 Go 對照版本
   - package-ecosystem: gomod
     directory: /examples/es384-jwt-go
