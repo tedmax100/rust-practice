@@ -310,6 +310,140 @@ pub fn verify(&self, token: &str) -> Result<VerifiedToken, Rejection> {
 - **`aud` 要設成必填。** `jsonwebtoken` 的 `set_audience` 只在 token 帶有 `aud` 時才檢查，沒帶就直接放行。
 - **撤銷名單要記 `jti`，不要記整串 token。** 元件裡的「換一個等價簽章」不需要私鑰，就能做出另一個有效的 token 字串。
 
+## 需要哪些套件
+
+先回答常見的問題：這些是官方套件嗎？
+
+- **Rust：都不是 Rust 官方的。** 標準函式庫沒有密碼學，要靠第三方。其中 `aws-lc-rs` 由 AWS 維護，其餘是社群專案。
+- **Go：密碼學是官方的。** 就在標準函式庫裡，由 Go 團隊維護，並[經過 Trail of Bits 稽核](https://go.dev/blog/tob-crypto-audit)。只有 JWT 要靠社群套件。
+
+### Rust
+
+正式環境需要：
+
+| 套件 | 用途 | 誰維護 |
+|---|---|---|
+| `jsonwebtoken` | 簽發與驗證 JWT | 社群（Keats） |
+| `aws-lc-rs` | 實際計算 ES384。由 `jsonwebtoken` 的 `aws_lc_rs` 功能帶入，不用另外加 | AWS |
+| `serde` | 把 claims 轉成 Rust 的 struct | 社群（serde-rs） |
+
+只用來教學與示範：
+
+| 套件 | 用途 | 誰維護 |
+|---|---|---|
+| `p384` | 曲線計算、手寫簽章、產生示範金鑰。README 註明未經獨立稽核 | 社群（RustCrypto） |
+| `sha2` | 計算 SHA-384 | 社群（RustCrypto） |
+| `base64` | 手寫 JWT 時做 base64url | 社群 |
+
+### Go
+
+標準函式庫，不用安裝：
+
+| 套件 | 用途 | 誰維護 |
+|---|---|---|
+| `crypto/ecdsa` | 產生金鑰、簽章、驗證 | Go 官方 |
+| `crypto/elliptic` | 指定 P-384 曲線 | Go 官方 |
+| `crypto/sha512` | 計算 SHA-384，函式是 `Sum384` | Go 官方 |
+| `crypto/rand` | 安全的亂數 | Go 官方 |
+| `encoding/base64` | base64url，用 `RawURLEncoding` | Go 官方 |
+
+需要安裝：
+
+| 套件 | 用途 | 誰維護 |
+|---|---|---|
+| `github.com/golang-jwt/jwt/v5` | 簽發與驗證 JWT，檢查 iss、aud、exp | 社群（golang-jwt） |
+
+### 安裝
+
+```bash
+# Rust
+cargo add jsonwebtoken --features aws_lc_rs
+cargo add serde --features derive
+
+# Go：密碼學已內建，只要加 JWT 套件
+go get github.com/golang-jwt/jwt/v5
+```
+
+### Go 版本：簽章只用標準函式庫
+
+`crypto/ecdsa` 的 `SignASN1` 輸出的是 DER，不能直接放進 JWT，所以這裡用 `Sign` 拿到 r 和 s，再各補滿 48 bytes：
+
+```go
+// Sign 產生 base64url(標頭).base64url(內容).base64url(R || S)。
+func Sign(payload []byte, key *ecdsa.PrivateKey) (string, error) {
+	if key.Curve != elliptic.P384() {
+		return "", ErrWrongCurve
+	}
+	signingInput := encoding.EncodeToString([]byte(header)) + "." + encoding.EncodeToString(payload)
+	digest := sha512.Sum384([]byte(signingInput)) // SHA-384 放在 crypto/sha512 裡
+	// 不用 SignASN1：它輸出 DER，JWT 要的是 R || S。
+	r, s, err := ecdsa.Sign(rand.Reader, key, digest[:])
+	if err != nil {
+		return "", err
+	}
+	signature := make([]byte, 2*coordinateSize)
+	r.FillBytes(signature[:coordinateSize]) // 前面補 0，長度固定 48 bytes
+	s.FillBytes(signature[coordinateSize:])
+	return signingInput + "." + encoding.EncodeToString(signature), nil
+}
+```
+
+### Go 版本：驗證端
+
+規則和前面的 Rust 版本相同，但兩個 JWT 套件的**預設值不一樣**：
+
+| token 少了 | Rust `jsonwebtoken` | Go `golang-jwt` |
+|---|---|---|
+| `aud` | 設了 `set_audience` 仍放行 | 設了 `WithAudience` 就拒絕 |
+| `exp` | 預設拒絕 | 預設放行，要加 `WithExpirationRequired` |
+
+```go
+// NewVerifier 以 kid 對應公鑰的清單建立 Verifier。每把公鑰都必須在 P-384 上。
+func NewVerifier(keys map[string]*ecdsa.PublicKey, issuer, audience string) (*Verifier, error) {
+	for kid, key := range keys {
+		// golang-jwt 驗證時不檢查曲線，所以自己檢查。
+		if key.Curve != elliptic.P384() {
+			return nil, fmt.Errorf("kid %q：%w", kid, ErrWrongCurve)
+		}
+	}
+	parser := jwt.NewParser(
+		jwt.WithValidMethods([]string{"ES384"}), // 演算法由驗證端決定
+		jwt.WithIssuer(issuer),
+		jwt.WithAudience(audience),
+		jwt.WithExpirationRequired(), // 預設沒有 exp 也會通過
+		jwt.WithLeeway(30*time.Second),
+	)
+	return &Verifier{keys: maps.Clone(keys), parser: parser}, nil
+}
+```
+
+```go
+// Verify 驗證一個 access token，成功才回傳 claims。
+func (v *Verifier) Verify(token string) (*jwt.RegisteredClaims, error) {
+	claims := &jwt.RegisteredClaims{}
+	_, err := v.parser.ParseWithClaims(token, claims, func(t *jwt.Token) (any, error) {
+		if t.Header["typ"] != accessTokenType {
+			return nil, ErrWrongType
+		}
+		// 只用 kid 查本機的信任清單。標頭裡的 jwk、jku、x5c 一律不看。
+		kid, _ := t.Header["kid"].(string)
+		key, ok := v.keys[kid]
+		if !ok {
+			return nil, ErrUnknownKey
+		}
+		return key, nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return claims, nil
+}
+```
+
+Go 範例也通過了同一份 280 筆 Wycheproof 向量，以及 alg none、公鑰當密鑰、自帶公鑰等攻擊測試。
+
+下一站 ML-DSA 也有著落：Go 1.27 起內建 [`crypto/mldsa`](https://pkg.go.dev/crypto/mldsa)，Rust 可以用 `aws-lc-rs`。
+
 ## 怎麼相信一份實作
 
 演算法可信，不代表套件可信。例如 Rust 的 `p384` 套件，在 README 就寫明「從未經過獨立稽核」。所以範例專案做了三層檢查：
@@ -414,6 +548,7 @@ pub fn verify(&self, token: &str) -> Result<VerifiedToken, Rejection> {
 
 - [完整的互動圖解](https://tedmax100.github.io/rust-practice/es384/)：所有元件都在同一頁
 - [Rust 範例與測試](https://github.com/tedmax100/rust-practice/tree/main/examples/es384-jwt)：下載後執行 `cargo test`
+- [Go 範例與測試](https://github.com/tedmax100/rust-practice/tree/main/examples/es384-jwt-go)：下載後執行 `go test ./...`
 - [OWASP JSON Web Token Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/JSON_Web_Token_Cheat_Sheet.html)
 - [OWASP Post Quantum Cryptography Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Post_Quantum_Cryptography_Cheat_Sheet.html)
 - [RFC 7518：ES384 的定義](https://www.rfc-editor.org/rfc/rfc7518.html#section-3.4)

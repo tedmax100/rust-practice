@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 檢查互動頁：計算核心要通過標準向量，頁面上的 Rust 程式要與範例專案逐字相同。
+// 檢查互動頁：計算核心要通過標準向量，頁面上的 Rust 與 Go 程式要與範例專案逐字相同。
 // 用法：node scripts/check_interactive.mjs
 import assert from 'node:assert/strict';
 import { createHash, createHmac } from 'node:crypto';
@@ -82,5 +82,5 @@ for (const [, source, code] of html.matchAll(/<code data-src="([^"]+)">([\s\S]*?
   assert.ok(original.includes(decode(code)), `節錄與 ${source} 不一致：\n${decode(code)}`);
   excerpts++;
 }
-assert.ok(excerpts > 0, '頁面沒有任何 Rust 節錄');
-console.log(`interactive OK：Wycheproof ${checked} 筆、教學曲線 ${toys} 組、Rust 節錄 ${excerpts} 段`);
+assert.ok(excerpts > 0, '頁面沒有任何程式節錄');
+console.log(`interactive OK：Wycheproof ${checked} 筆、教學曲線 ${toys} 組、程式節錄 ${excerpts} 段`);

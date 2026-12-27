@@ -56,6 +56,14 @@ jobs:
             )
           done
 
+      # ES384 的 Go 對照版本，與 Rust 範例共用 Wycheproof 向量。
+      - name: Check Go example
+        working-directory: examples/es384-jwt-go
+        run: |
+          test -z "$(gofmt -l .)"
+          go vet ./...
+          go test ./...
+
       # 內含：callout lint、範例程式 rustfmt/clippy 檢查、claat 匯出、主題。
       - name: Build site
         run: CLAAT="$PWD/claat" scripts/build_site.sh

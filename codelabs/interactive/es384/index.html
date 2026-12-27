@@ -48,7 +48,7 @@ button:hover{background:var(--grey)}button:disabled{opacity:.45;cursor:default}b
 :focus-visible{outline:3px solid var(--blue);outline-offset:2px}
 output,.say{font-size:16px}b.n{font:500 30px/1.1 Spectral,serif;color:var(--blue)}
 code,.hex{font-family:var(--mono);font-size:14px;overflow-wrap:anywhere}
-pre{margin:0;padding:16px;overflow-x:auto;background:var(--grey);border-radius:4px;line-height:1.6}pre code{overflow-wrap:normal;font-size:13.5px}
+pre{margin:0;padding:16px;overflow-x:auto;background:var(--grey);border-radius:4px;line-height:1.6}pre code{overflow-wrap:normal;font-size:13.5px;tab-size:4}
 pre i{font-style:normal;color:var(--soft)}
 figure{margin:0;display:grid;gap:10px;align-content:start}figcaption{font-size:14px;color:var(--soft)}
 .code{display:grid;gap:6px;align-content:start}.code>div{display:flex;justify-content:space-between;align-items:center;gap:8px;font-weight:600;font-size:15px}
@@ -88,6 +88,8 @@ tr.pick td{color:var(--blue);font-weight:600}
 ol{margin:0;padding:0;list-style:none;display:grid;gap:10px}ol li{padding:10px 14px;background:var(--grey);border-radius:4px;font-size:15px}
 ol li code{display:block;font-size:15px}
 .verdict{font:500 24px/1.3 Spectral,"Noto Serif TC",serif}
+/* 套件 */
+.pkgs td{white-space:normal;vertical-align:top}.pkgs td:first-child code{overflow-wrap:normal}.pkgs td:last-child{min-width:5em}@media(max-width:619px){.pkgs :is(td,th){font-size:14px;padding-right:8px;overflow-wrap:anywhere}.pkgs code{font-size:12.5px}}.pkgs th[colspan]{color:var(--blue);padding-top:18px}
 /* 名詞表 */
 .letters th[scope=row]{font:500 20px/1.4 Spectral,serif;color:var(--blue)}.letters td{white-space:normal}.letters td:last-child{min-width:6em}
 dl{margin:0;font-size:15px}dt{font-weight:600}dd{margin:0 0 12px}
@@ -122,7 +124,7 @@ dl{margin:0;font-size:15px}dt{font-weight:600}dd{margin:0 0 12px}
 </header>
 
 <nav aria-label="章節"><div>
-  <a href="#name">名字</a><a href="#sha">SHA-384</a><a href="#curve">P-384</a><a href="#ecdsa">ECDSA</a><a href="#token">放進 JWT</a><a href="#attack">攻擊實驗</a><a href="#choose">該用嗎</a><a href="#terms">名詞表</a>
+  <a href="#name">名字</a><a href="#sha">SHA-384</a><a href="#curve">P-384</a><a href="#ecdsa">ECDSA</a><a href="#token">放進 JWT</a><a href="#attack">攻擊實驗</a><a href="#packages">套件</a><a href="#choose">該用嗎</a><a href="#terms">名詞表</a>
 </div></nav>
 
 <section id="name">
@@ -412,6 +414,101 @@ pub fn sign(payload: &amp;[u8], key: &amp;SigningKey) -&gt; String {
     }</code></pre></div>
 </section>
 
+<section id="packages">
+  <h2>需要哪些套件：Rust 靠第三方，Go 大多內建</h2>
+  <p><span>Rust 的標準函式庫沒有密碼學，所以下面的 Rust 套件<b>都不是 Rust 官方的</b>。Go 的密碼學就在標準函式庫裡，由 Go 團隊維護，並<a href="https://go.dev/blog/tob-crypto-audit">經過 Trail of Bits 稽核</a>，只有 JWT 要靠社群套件。</span></p>
+  <div class="two">
+    <div class="stack"><h3>Rust</h3>
+      <table class="pkgs">
+        <tr><th>套件</th><th>用途</th><th>誰維護</th></tr>
+        <tr><th colspan="3">正式環境需要</th></tr>
+        <tr><td><code>jsonwebtoken</code></td><td>簽發與驗證 JWT</td><td>社群（Keats）</td></tr>
+        <tr><td><code>aws-lc-rs</code></td><td>實際計算 ES384。由 <code>jsonwebtoken</code> 的 <code>aws_lc_rs</code> 功能帶入，不用另外加</td><td>AWS</td></tr>
+        <tr><td><code>serde</code></td><td>把 claims 轉成 Rust 的 struct</td><td>社群（serde-rs）</td></tr>
+        <tr><th colspan="3">只用來教學與示範</th></tr>
+        <tr><td><code>p384</code></td><td>曲線計算、手寫簽章、產生示範金鑰。README 註明未經獨立稽核</td><td>社群（RustCrypto）</td></tr>
+        <tr><td><code>sha2</code></td><td>計算 SHA-384</td><td>社群（RustCrypto）</td></tr>
+        <tr><td><code>base64</code></td><td>手寫 JWT 時做 base64url</td><td>社群</td></tr>
+      </table></div>
+    <div class="stack"><h3>Go</h3>
+      <table class="pkgs">
+        <tr><th>套件</th><th>用途</th><th>誰維護</th></tr>
+        <tr><th colspan="3">標準函式庫，不用安裝</th></tr>
+        <tr><td><code>crypto/<wbr>ecdsa</code></td><td>產生金鑰、簽章、驗證</td><td>Go 官方</td></tr>
+        <tr><td><code>crypto/<wbr>elliptic</code></td><td>指定 P-384 曲線</td><td>Go 官方</td></tr>
+        <tr><td><code>crypto/<wbr>sha512</code></td><td>計算 SHA-384，函式是 <code>Sum384</code></td><td>Go 官方</td></tr>
+        <tr><td><code>crypto/<wbr>rand</code></td><td>安全的亂數</td><td>Go 官方</td></tr>
+        <tr><td><code>encoding/<wbr>base64</code></td><td>base64url，用 <code>RawURLEncoding</code></td><td>Go 官方</td></tr>
+        <tr><th colspan="3">需要安裝</th></tr>
+        <tr><td><code>github.com/<wbr>golang-jwt/<wbr>jwt/<wbr>v5</code></td><td>簽發與驗證 JWT，檢查 iss、aud、exp</td><td>社群（golang-jwt）</td></tr>
+      </table></div>
+  </div>
+  <pre><code># Rust
+cargo add jsonwebtoken --features aws_lc_rs
+cargo add serde --features derive
+
+# Go：密碼學已內建，只要加 JWT 套件
+go get github.com/golang-jwt/jwt/v5</code></pre>
+  <h3>Go 版本：簽章只用標準函式庫</h3>
+  <div class="code"><div><span>Go：jws.go</span><button>複製</button></div><pre><code data-src="examples/es384-jwt-go/jws.go">// Sign 產生 base64url(標頭).base64url(內容).base64url(R || S)。
+func Sign(payload []byte, key *ecdsa.PrivateKey) (string, error) {
+	if key.Curve != elliptic.P384() {
+		return "", ErrWrongCurve
+	}
+	signingInput := encoding.EncodeToString([]byte(header)) + "." + encoding.EncodeToString(payload)
+	digest := sha512.Sum384([]byte(signingInput)) // SHA-384 放在 crypto/sha512 裡
+	// 不用 SignASN1：它輸出 DER，JWT 要的是 R || S。
+	r, s, err := ecdsa.Sign(rand.Reader, key, digest[:])
+	if err != nil {
+		return "", err
+	}
+	signature := make([]byte, 2*coordinateSize)
+	r.FillBytes(signature[:coordinateSize]) // 前面補 0，長度固定 48 bytes
+	s.FillBytes(signature[coordinateSize:])
+	return signingInput + "." + encoding.EncodeToString(signature), nil
+}</code></pre></div>
+  <h3>Go 版本：驗證端</h3>
+  <p><span>規則和上面的 Rust 版本相同，但兩個 JWT 套件的<b>預設值不一樣</b>。沒有 aud 的 token，Rust 的 <code>set_audience</code> 會放行，Go 的 <code>WithAudience</code> 會拒絕。沒有 exp 的 token 則相反，Go 預設放行，要加上 <code>WithExpirationRequired</code>。</span></p>
+  <div class="code"><div><span>Go：verifier.go</span><button>複製</button></div><pre><code data-src="examples/es384-jwt-go/verifier.go">// NewVerifier 以 kid 對應公鑰的清單建立 Verifier。每把公鑰都必須在 P-384 上。
+func NewVerifier(keys map[string]*ecdsa.PublicKey, issuer, audience string) (*Verifier, error) {
+	for kid, key := range keys {
+		// golang-jwt 驗證時不檢查曲線，所以自己檢查。
+		if key.Curve != elliptic.P384() {
+			return nil, fmt.Errorf("kid %q：%w", kid, ErrWrongCurve)
+		}
+	}
+	parser := jwt.NewParser(
+		jwt.WithValidMethods([]string{"ES384"}), // 演算法由驗證端決定
+		jwt.WithIssuer(issuer),
+		jwt.WithAudience(audience),
+		jwt.WithExpirationRequired(), // 預設沒有 exp 也會通過
+		jwt.WithLeeway(30*time.Second),
+	)
+	return &amp;Verifier{keys: maps.Clone(keys), parser: parser}, nil
+}</code></pre></div>
+  <div class="code"><div><span>Go：verifier.go</span><button>複製</button></div><pre><code data-src="examples/es384-jwt-go/verifier.go">// Verify 驗證一個 access token，成功才回傳 claims。
+func (v *Verifier) Verify(token string) (*jwt.RegisteredClaims, error) {
+	claims := &amp;jwt.RegisteredClaims{}
+	_, err := v.parser.ParseWithClaims(token, claims, func(t *jwt.Token) (any, error) {
+		if t.Header["typ"] != accessTokenType {
+			return nil, ErrWrongType
+		}
+		// 只用 kid 查本機的信任清單。標頭裡的 jwk、jku、x5c 一律不看。
+		kid, _ := t.Header["kid"].(string)
+		key, ok := v.keys[kid]
+		if !ok {
+			return nil, ErrUnknownKey
+		}
+		return key, nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return claims, nil
+}</code></pre></div>
+  <p><span>下一站 ML-DSA 也有著落：Go 1.27 起內建 <a href="https://pkg.go.dev/crypto/mldsa"><code>crypto/mldsa</code></a>，Rust 可以用 <code>aws-lc-rs</code>。</span></p>
+</section>
+
 <section id="choose">
   <h2>該用 ES384 嗎：可以，但當成中繼站</h2>
   <div class="two">
@@ -483,7 +580,7 @@ pub fn sign(payload: &amp;[u8], key: &amp;SigningKey) -&gt; String {
 <footer style="border-top:1px solid var(--line)">
   <div class="stack" style="font-size:15px;color:var(--soft)">
     <p>頁面上的金鑰由你的瀏覽器臨時產生，重新整理就消失，不會傳到任何地方。這裡的計算程式是為了教學而寫，不要拿來保護真的資料。</p>
-    <p>計算結果以 RFC 6979 與 Wycheproof 的 280 筆標準向量檢查。Rust 程式節錄自<a href="https://github.com/tedmax100/rust-practice/tree/main/examples/es384-jwt">範例專案</a>，由 CI 編譯與測試；下載後執行 <code>cargo test</code> 就能重跑。</p>
+    <p>計算結果以 RFC 6979 與 Wycheproof 的 280 筆標準向量檢查。程式節錄自 <a href="https://github.com/tedmax100/rust-practice/tree/main/examples/es384-jwt">Rust 範例</a>和 <a href="https://github.com/tedmax100/rust-practice/tree/main/examples/es384-jwt-go">Go 範例</a>，由 CI 編譯與測試；下載後執行 <code>cargo test</code> 或 <code>go test ./...</code> 就能重跑。</p>
   </div>
 </footer>
 
