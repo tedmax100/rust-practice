@@ -440,6 +440,35 @@
   });
   reuseDraw();
 
+  /* ---------- 重複使用 k：在小曲線上逐步解 ---------- */
+  function solveDraw() {
+    const [d, k] = ['solve-d', 'solve-k'].map(id => {
+      $(`${id}-n`).textContent = $(id).value;
+      return BigInt($(id).value);
+    });
+    const { n } = TOY, z1 = 40n, z2 = 50n;
+    const one = E.signStep(TOY, d, z1, k), two = E.signStep(TOY, d, z2, k);
+    if (!one.usable || !two.usable) {
+      $('solve-steps').innerHTML = '<li>這組數字剛好讓 r 或 s 等於 0<code>規則是換一個 k 重簽</code></li>';
+      $('solve-say').textContent = '這個 k 不能用，換一個試試。';
+      return;
+    }
+    // 從這裡開始只用公開的 z、r、s，不碰 d 和 k。
+    const { r, s: s1 } = one, { s: s2 } = two;
+    const zGap = E.mod(z1 - z2, n), sGap = E.mod(s1 - s2, n);
+    const foundK = E.mod(zGap * E.inverse(sGap, n), n);
+    const top = E.mod(s1 * foundK - z1, n), foundD = E.mod(top * E.inverse(r, n), n);
+    const item = (text, ...math) => `<li>${text}${math.map(line => `<code>${line}</code>`).join('')}</li>`;
+    $('solve-steps').innerHTML = item('攻擊者看到的兩個簽章，r 相同', `z₁ = ${z1}，r = ${r}，s₁ = ${s1}`, `z₂ = ${z2}，r = ${r}，s₂ = ${s2}`)
+      + item('把公式的 ÷ k 移到左邊', 's₁·k = z₁ + r·d', 's₂·k = z₂ + r·d')
+      + item('兩條相減，r·d 消失，先得到 k', 'k = (z₁ − z₂) ÷ (s₁ − s₂)', `= (${z1} − ${z2}) ÷ (${s1} − ${s2}) = ${zGap} ÷ ${sGap} = ${foundK}`)
+      + item('代回第一條，得到私鑰 d', 'd = (s₁·k − z₁) ÷ r', `= (${s1}×${foundK} − ${z1}) ÷ ${r} = ${top} ÷ ${r} = ${foundD}`);
+    $('solve-say').innerHTML = foundK === k && foundD === d
+      ? `<span class="bad">算出 d = ${foundD}，和私鑰完全相同。</span>` : '算出來的值和私鑰不同。';
+  }
+  for (const id of ['solve-d', 'solve-k']) on(id, 'input', solveDraw);
+  solveDraw();
+
   /* ---------- JWT ---------- */
   const jwtKey = E.keyPair(), HEADER = { alg: 'ES384', typ: 'at+jwt', kid: '2026-12-es384' };
   const encode = value => E.base64url(E.utf8(typeof value === 'string' ? value : JSON.stringify(value)));

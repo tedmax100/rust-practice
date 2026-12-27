@@ -88,6 +88,9 @@ tr.pick td{color:var(--blue);font-weight:600}
 ol{margin:0;padding:0;list-style:none;display:grid;gap:10px}ol li{padding:10px 14px;background:var(--grey);border-radius:4px;font-size:15px}
 ol li code{display:block;font-size:15px}
 .verdict{font:500 24px/1.3 Spectral,"Noto Serif TC",serif}
+/* 名詞表 */
+.letters th[scope=row]{font:500 20px/1.4 Spectral,serif;color:var(--blue)}.letters td{white-space:normal}.letters td:last-child{min-width:6em}
+dl{margin:0;font-size:15px}dt{font-weight:600}dd{margin:0 0 12px}
 /* token */
 .token{font:14px/1.7 var(--mono);overflow-wrap:anywhere;padding:16px;background:var(--grey);border-radius:4px}
 .token span:nth-child(1){color:var(--soft)}.token span:nth-child(2){color:var(--ink)}.token span:nth-child(3){color:var(--blue);font-weight:600}
@@ -119,7 +122,7 @@ ol li code{display:block;font-size:15px}
 </header>
 
 <nav aria-label="章節"><div>
-  <a href="#name">名字</a><a href="#sha">SHA-384</a><a href="#curve">P-384</a><a href="#ecdsa">ECDSA</a><a href="#token">放進 JWT</a><a href="#attack">攻擊實驗</a><a href="#choose">該用嗎</a>
+  <a href="#name">名字</a><a href="#sha">SHA-384</a><a href="#curve">P-384</a><a href="#ecdsa">ECDSA</a><a href="#token">放進 JWT</a><a href="#attack">攻擊實驗</a><a href="#choose">該用嗎</a><a href="#terms">名詞表</a>
 </div></nav>
 
 <section id="name">
@@ -259,7 +262,7 @@ pub fn walk_from_generator(scalar: &amp;Scalar) -&gt; ProjectivePoint {
 
 <section id="ecdsa">
   <h2>ECDSA：不交出私鑰，也能證明你有私鑰</h2>
-  <p><span>用剛才的小曲線，每個數字都看得見。真正的 ES384 步驟完全相同，只是每個數字長達 116 位。r 和 s 的運算都除以 73 取餘數。</span></p>
+  <p><span>用剛才的小曲線，每個數字都看得見。真正的 ES384 步驟完全相同，只是每個數字長達 116 位。r 和 s 的運算都除以 73 取餘數。忘了符號的意思，就看<a href="#terms">名詞表</a>。</span></p>
   <div class="two" data-part="ecdsa">
     <figure>
       <svg id="sig" viewBox="-3 -3 67 67" role="img" aria-label="簽章與驗證走到的點"></svg>
@@ -315,6 +318,25 @@ pub fn verify(public_key: &amp;ProjectivePoint, message: &amp;[u8], (r, s): (Sca
       <div id="k-result" aria-live="polite"></div>
     </div>
   </div>
+  <h3>為什麼算得出來：兩條方程式，剛好解兩個未知數</h3>
+  <p><span>簽章公式是 s = (z + r·d) ÷ k。攻擊者看得到 z、r、s，不知道的只有私鑰 d 和 k。同一個 k 會走到同一個點，所以 r 也相同，兩條式子裡的 r·d 完全一樣，<b>相減就消失了</b>。</span></p>
+  <div class="two" data-part="solve">
+    <div class="stack">
+      <ol>
+        <li>只有一個簽章<code>1 條方程式，2 個未知數 d、k：解不出來</code></li>
+        <li>兩個簽章，k 不同<code>2 條方程式，3 個未知數 d、k₁、k₂：解不出來</code></li>
+        <li>兩個簽章，k 相同<code>2 條方程式，2 個未知數 d、k：<b class="bad">解得出來</b></code></li>
+      </ol>
+      <p>回到小曲線。換掉簽署者的祕密，看攻擊者能不能從簽章算回來：</p>
+      <div><label for="solve-d">私鑰 d = <span id="solve-d-n"></span></label><input id="solve-d" type="range" min="1" max="72" value="25"></div>
+      <div><label for="solve-k">用了兩次的 k = <span id="solve-k-n"></span></label><input id="solve-k" type="range" min="1" max="72" value="14"></div>
+    </div>
+    <div class="stack">
+      <ol id="solve-steps"></ol>
+      <p class="verdict" id="solve-say" aria-live="polite"></p>
+    </div>
+  </div>
+  <p><span>全程只有加減乘除，沒有破解橢圓曲線，所以換更大的曲線也擋不住。k 只要外洩一次，一個簽章就足以算出私鑰，因此 k 要和私鑰一樣保密。</span></p>
   <div class="code"><div><span>Rust：src/inside.rs</span><button>複製</button></div><pre><code data-src="examples/es384-jwt/src/inside.rs">/// 同一個 `k` 簽了兩則訊息，任何人都能算出私鑰。
 pub fn steal_private_key(
     (first, (r, s1)): (&amp;[u8], (Scalar, Scalar)),
@@ -403,6 +425,61 @@ pub fn sign(payload: &amp;[u8], key: &amp;SigningKey) -&gt; String {
   </div>
 </section>
 
+<section id="terms">
+  <h2>名詞表</h2>
+  <p><span>先看符號。「誰知道」這一欄最重要：整套簽章的安全，就靠 d 和 k 沒有別人知道。</span></p>
+  <table class="letters">
+    <tr><th>符號</th><th>是什麼</th><th>誰知道</th></tr>
+    <tr><th scope="row">a、b</th><td>曲線公式裡的兩個係數，由標準規定。</td><td>所有人</td></tr>
+    <tr><th scope="row">G</th><td>約定好的起點，也由標準規定。</td><td>所有人</td></tr>
+    <tr><th scope="row">n</th><td>G 加滿 n 次就繞完一圈，再從頭開始。r 和 s 的運算都除以 n 取餘數。</td><td>所有人</td></tr>
+    <tr><th scope="row">d</th><td>私鑰：一個祕密數字，也就是「走了幾步」。</td><td>只有簽署者</td></tr>
+    <tr><th scope="row">Q</th><td>公鑰：從 G 走 d 步到達的點，Q = d·G。（示範加法時的 P 和 Q 只是隨便挑的點，和公鑰無關。）</td><td>所有人</td></tr>
+    <tr><th scope="row">z</th><td>訊息的指紋，當成一個數字來算。</td><td>看得到訊息的人</td></tr>
+    <tr><th scope="row">k</th><td>每次簽章都要換新的祕密數字，用完就丟。其他文件常叫它 nonce。</td><td>只有簽署者</td></tr>
+    <tr><th scope="row">R</th><td>從 G 走 k 步到達的點，R = k·G。</td><td>驗證時算得出來</td></tr>
+    <tr><th scope="row">r</th><td>簽章的前半：R 的 x 座標。</td><td>所有人</td></tr>
+    <tr><th scope="row">s</th><td>簽章的後半：s = (z + r·d) ÷ k。</td><td>所有人</td></tr>
+    <tr><th scope="row">X</th><td>驗證時走到的點。和 R 重合，簽章就成立。</td><td>驗證時算得出來</td></tr>
+  </table>
+  <p><span>再看名詞。點名稱會跳到示範它的章節。</span></p>
+  <div class="two">
+    <div class="stack"><h3>雜湊與簽章</h3><dl>
+      <dt><a href="#sha">雜湊（hash）</a></dt><dd>把任意長度的資料壓成固定長度的值。本文說的「指紋」就是它。</dd>
+      <dt><a href="#sha">SHA-384</a></dt><dd>一種雜湊函式，輸出 384 位元。</dd>
+      <dt><a href="#sha">回合（round）</a></dt><dd>SHA-384 每處理一塊資料要攪拌 80 次，每一次叫一個回合。</dd>
+      <dt><a href="#sha">長度延伸攻擊</a></dt><dd>不知道原文，只靠雜湊值和原文長度，就接在後面算出另一個有效的雜湊值。</dd>
+      <dt><a href="#ecdsa">簽章（signature）</a></dt><dd>用私鑰算出的一組數字，證明內容沒被改過，而且是持有私鑰的人簽的。</dd>
+      <dt><a href="#ecdsa">ECDSA</a></dt><dd>用橢圓曲線做簽章的步驟，規定 r 和 s 怎麼算、怎麼驗。</dd>
+      <dt><a href="#name">ES384</a></dt><dd>JWT 標準裡的名字，代表 ECDSA + P-384 + SHA-384。</dd>
+      <dt><a href="#ecdsa">RFC 6979</a></dt><dd>用私鑰和訊息推導出 k 的標準做法，不依賴亂數產生器。</dd>
+    </dl></div>
+    <div class="stack"><h3>曲線</h3><dl>
+      <dt><a href="#curve">橢圓曲線</a></dt><dd>符合 y² = x³ + a·x + b 的所有點。任兩點可以「相加」，得到曲線上的另一個點。</dd>
+      <dt><a href="#curve">P-256、P-384</a></dt><dd>兩條公開的標準曲線。數字是座標的位元數，越大越難破解。</dd>
+      <dt><a href="#curve">NIST</a></dt><dd>美國國家標準暨技術研究院，選定並公布這些曲線的機構。</dd>
+      <dt><a href="#curve">d·G</a></dt><dd>把 G 加 d 次。正著算很快，從結果反推 d 做不到。</dd>
+      <dt><a href="#curve">取餘數（mod）</a></dt><dd>數字超過上限就除以上限，只留餘數，像時鐘過了 12 又從 1 開始。這裡的「÷」也在這種算術裡進行，所以不會出現小數。</dd>
+      <dt><a href="#curve">安全餘裕</a></dt><dd>假如攻擊方法變強，離真的被破解還有多少距離。</dd>
+      <dt><a href="#choose">ML-DSA</a></dt><dd>後量子簽章演算法，設計目標是連大型量子電腦也破解不了。</dd>
+    </dl></div>
+    <div class="stack"><h3>JWT</h3><dl>
+      <dt><a href="#token">JWT、token</a></dt><dd>用「標頭.內容.簽章」三段文字組成的通行證。</dd>
+      <dt><a href="#attack">簽發端、驗證端</a></dt><dd>簽發端用私鑰簽出 token，驗證端用公鑰檢查 token。</dd>
+      <dt><a href="#token">base64url</a></dt><dd>把位元組寫成網址能用的文字。這是編碼，不是加密，誰都能還原。</dd>
+      <dt><a href="#token">DER</a></dt><dd>OpenSSL 等工具輸出簽章的格式，長度會變，要先轉換才能放進 JWT。</dd>
+      <dt><a href="#attack">HS384</a></dt><dd>用 HMAC 和 SHA-384 做的簽章。簽和驗用同一把密鑰，沒有公鑰。</dd>
+    </dl></div>
+    <div class="stack"><h3>token 裡的欄位</h3><dl>
+      <dt><a href="#attack">alg</a></dt><dd>token 宣稱自己用的演算法。攻擊者可以亂改，不能照著做。</dd>
+      <dt><a href="#attack">kid</a></dt><dd>金鑰的編號，用來在本機的信任清單裡找公鑰。</dd>
+      <dt><a href="#attack">jwk、jku、x5c</a></dt><dd>讓 token 自己附上公鑰、公鑰網址或憑證的欄位。驗證端不該採信。</dd>
+      <dt><a href="#attack">aud</a></dt><dd>受眾：這個 token 是要給哪個服務用的。</dd>
+      <dt><a href="#attack">jti</a></dt><dd>token 的唯一編號，撤銷名單應該記這個。</dd>
+    </dl></div>
+  </div>
+</section>
+
 <footer style="border-top:1px solid var(--line)">
   <div class="stack" style="font-size:15px;color:var(--soft)">
     <p>頁面上的金鑰由你的瀏覽器臨時產生，重新整理就消失，不會傳到任何地方。這裡的計算程式是為了教學而寫，不要拿來保護真的資料。</p>
@@ -412,7 +489,7 @@ pub fn sign(payload: &amp;[u8], key: &amp;SigningKey) -&gt; String {
 
 <script>
 {
-  // 供其他網站以 iframe 嵌入：?part=sha、shape、add、steps、walk、margin、ecdsa、reuse、jwt、attack 或 hero。
+  // 供其他網站以 iframe 嵌入：?part=sha、shape、add、steps、walk、margin、ecdsa、reuse、solve、jwt、attack 或 hero。
   const part = new URLSearchParams(location.search).get('part');
   const keep = [...document.querySelectorAll('[data-part]')].filter(e => e.dataset.part === part);
   const trim = node => {
