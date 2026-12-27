@@ -17,7 +17,7 @@ Rust 實戰與進階教學系列，所有教學範例皆嚴格遵循 [Google Rus
 
 | 課程 | 說明 | 直達連結 |
 |---|---|---|
-| **Rust 入門：從第一行就寫對** | 對照 Google Rust Style Guide，養成良好慣用法。涵蓋變數、所有權、struct/enum、錯誤處理、trait 與測試文件。 | [進入課程 ➔](https://tedmax100.github.io/rust-practice/rust-style-basics/) |
+| **Rust 入門：從第一行就寫對** | 對照 Google Rust Style Guide，養成良好慣用法。涵蓋變數、所有權、字串、struct/enum、模式匹配、錯誤處理、集合、trait、閉包與測試文件。 | [進入課程 ➔](https://tedmax100.github.io/rust-practice/rust-style-basics/) |
 | **Go 開發者學 Rust：從 go mod 到 Cargo** | 給熟悉 Go 的開發者：用 go mod、interface、goroutine 視角切入 Rust，全範例附 Go 對照。 | [進入課程 ➔](https://tedmax100.github.io/rust-practice/rust-for-gophers/) |
 | **Go 開發者學 Rust 泛型：從 GC shape 到單態化** | 用 Go 泛型當對照：trait bound、記憶體佈局、字典與單態化的差別，以及何時用泛型、何時用 `dyn`。 | [進入課程 ➔](https://tedmax100.github.io/rust-practice/rust-generics-for-gophers/) |
 | **讀懂真實 Rust 專案：prometheus.rs 的所有權設計** | 從真實程式碼學四種所有權設計：Drop 自動收尾、生命週期與零拷貝解析、錯誤型別、trait 接縫，附 Go 對照與原始碼閱讀路線。 | [進入課程 ➔](https://tedmax100.github.io/rust-practice/rust-ownership-design/) |

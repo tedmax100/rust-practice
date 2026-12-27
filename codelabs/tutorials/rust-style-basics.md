@@ -17,10 +17,11 @@ Duration: 5
 ### 你將學到什麼
 
 - 變數、型別、函式與控制流程
-- 所有權與借用（Rust 最重要的觀念）
-- struct、enum 與 newtype 的設計
+- 所有權與借用（Rust 最重要的觀念），以及字串與 UTF-8
+- struct、enum、newtype 的設計與模式匹配
 - `Option` / `Result` 錯誤處理
-- trait、迭代器與命名慣例
+- `Vec`、`HashMap`、迭代器與閉包
+- trait 與命名慣例
 - 模組、文件註解與測試
 
 ### 如何保證教學本身沒有違反風格指南？
@@ -34,7 +35,7 @@ Duration: 5
 | 可編譯、測試通過 | `rustc --test` | Test frameworks |
 
 Positive
-: 刻意示範錯誤寫法的區塊，第一行會標註「反例」，建置檢查會略過它們，其餘範例必須通過全部檢查。
+: 刻意示範錯誤寫法的區塊，第一行會標註「反例」，建置檢查會略過它們，其餘範例必須通過全部檢查。反例後面的錯誤訊息是編譯器的實際輸出，只刪去無關的部分。
 
 ### 安裝環境
 
@@ -338,7 +339,7 @@ Negative
 : `[workspace.lints]` 繼承需要 Rust 1.74 以上，`[workspace.package]` 與 `[workspace.dependencies]` 需要 1.64 以上。
 
 ## 變數、型別與函式
-Duration: 8
+Duration: 12
 
 ### 變數預設不可變
 
@@ -357,6 +358,29 @@ fn main() {
 - `1..=3` 是包含 3 的範圍。
 - `{language}` 是行內格式化引數，把變數直接寫進字串。
 
+### 遮蔽：同名的新變數
+
+```rust
+fn main() {
+    let port = " 8080 ";
+    let port: u16 = port.trim().parse().unwrap_or(80);
+    println!("port = {port}");
+}
+```
+
+第二個 `let` 宣告的是**新的變數**，只是名字相同，所以可以換型別。`mut` 只能改值，不能換型別。
+
+### 常用型別
+
+| 型別 | 說明 |
+|------|------|
+| `i32`、`u64`、`usize` | 整數，沒寫就是 `i32`；`usize` 用在索引與長度 |
+| `f64` | 浮點數，沒寫就是它 |
+| `bool`、`char` | `char` 是一個 Unicode 字元，固定 4 bytes |
+| `(i32, &str)` | tuple：固定數量、型別可以不同 |
+| `[u8; 4]` | 陣列：長度是型別的一部分，不能變長 |
+| `Vec<T>` | 可以變長的陣列，見「集合」一章 |
+
 ### 函式與回傳值
 
 ```rust
@@ -371,6 +395,42 @@ fn main() {
 ```
 
 函式最後一個**沒有分號**的運算式就是回傳值。
+
+### 迴圈：loop 可以回傳值
+
+```rust
+fn next_power_of_two(limit: u32) -> u64 {
+    let mut value = 1;
+    loop {
+        if value > u64::from(limit) {
+            break value;
+        }
+        value *= 2;
+    }
+}
+
+fn main() {
+    println!("{}", next_power_of_two(1000));
+
+    let seats = [[1, 1, 1], [1, 0, 1], [0, 1, 1]];
+    'rows: for (row, line) in seats.iter().enumerate() {
+        for (column, seat) in line.iter().enumerate() {
+            if *seat == 0 {
+                println!("第一個空位：seats[{row}][{column}]");
+                break 'rows;
+            }
+        }
+    }
+}
+```
+
+| 寫法 | 使用時機 |
+|------|----------|
+| `for` | 走訪範圍或集合，最常用 |
+| `while` | 條件成立就繼續 |
+| `loop` | 要在中間才知道何時結束，可用 `break 值` 回傳結果 |
+
+`'rows` 是迴圈的標籤，讓內層的 `break` 直接跳出外層。
 
 ### 型別標註
 
@@ -390,7 +450,7 @@ fn main() {
 上面用 `let numbers: Vec<i32>` 標註，而不是 `.collect::<Vec<i32>>()`。
 
 ## 所有權與借用
-Duration: 12
+Duration: 16
 
 ### 三條規則
 
@@ -414,6 +474,55 @@ fn main() {
 ```
 
 `char_count(&owned)` 只是借用，呼叫完 `owned` 依然可用。
+
+### 可變借用：要改資料，就不能有別人在看
+
+`&T` 只能讀，`&mut T` 可以改。同一時間，一份資料只能是下面其中一種情況：
+
+- 有任意多個 `&T`
+- 只有一個 `&mut T`
+
+```rust
+fn add_tag(tags: &mut Vec<String>, tag: &str) {
+    if !tags.iter().any(|existing| existing == tag) {
+        tags.push(tag.to_string());
+    }
+}
+
+fn main() {
+    let mut tags = vec![String::from("rust")];
+    add_tag(&mut tags, "web");
+    add_tag(&mut tags, "rust");
+    println!("{tags:?}");
+}
+```
+
+違反規則就無法編譯：
+
+```rust
+// 反例：first 之後還要用，中間卻修改了 tags
+fn main() {
+    let mut tags = vec![String::from("rust")];
+    let first = &tags[0];
+    tags.push(String::from("web"));
+    println!("{first}");
+}
+```
+
+```console
+error[E0502]: cannot borrow `tags` as mutable because it is also borrowed as immutable
+4 |     let first = &tags[0];
+  |                  ---- immutable borrow occurs here
+5 |     tags.push(String::from("web"));
+  |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ mutable borrow occurs here
+6 |     println!("{first}");
+  |                ----- immutable borrow later used here
+```
+
+這條規則擋下的是真的 bug：`push` 空間不夠時會把整個 `Vec` 搬到別處，`first` 就會指向已經釋放的記憶體。
+
+Positive
+: 借用到最後一次使用就結束，不必等到大括號結尾。把 `println!` 移到 `push` 前面，這段程式就能編譯。
 
 ### 風格指南：函式參數要用最通用的借用型別
 
@@ -461,8 +570,62 @@ fn main() {
 
 這裡完全不需要 `clone()`：用借用加上生命週期標註就能回傳參考。
 
+## 字串與 UTF-8
+Duration: 6
+
+### String 與 &str
+
+| 型別 | 擁有資料 | 使用時機 |
+|------|----------|----------|
+| `String` | 是，可以變長 | 存進 struct、需要修改 |
+| `&str` | 否，借用一段文字 | 函式參數、只讀 |
+
+### 長度是 bytes，不是字數
+
+Rust 的字串是 UTF-8，一個中文字通常佔 3 bytes：
+
+```rust
+fn preview(text: &str, count: usize) -> String {
+    text.chars().take(count).collect()
+}
+
+fn main() {
+    let mut title = String::from("Rust 入門");
+    title.push_str("教學");
+    println!("{} bytes，{} 個字元", title.len(), title.chars().count());
+    println!("{}", preview(&title, 7));
+    println!("{:?}", title.get(0..6));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn preview_never_splits_a_character() {
+        let title = "Rust 入門教學";
+        assert_eq!((title.len(), title.chars().count()), (17, 9), "長度不符");
+        assert_eq!(preview(title, 7), "Rust 入門", "應該取前 7 個字元");
+        assert_eq!(title.get(0..6), None, "第 6 個 byte 在「入」的中間");
+    }
+}
+```
+
+### 三種取部分字串的寫法
+
+| 寫法 | 結果 |
+|------|------|
+| `title[0]` | 無法編譯，因為一個 byte 不一定是一個字 |
+| `&title[0..6]` | 可以編譯，但切在字的中間會 panic |
+| `title.get(0..6)` | 切在字的中間回傳 `None` |
+
+範圍來自使用者輸入時，用 `get` 或 `chars()`，不要直接切片。
+
+Negative
+: 一個 char 也不一定等於畫面上的一個字。像 👨‍👩‍👧 這個表情符號看起來是一個，實際由 5 個 char 組成。要精確處理，可以用 unicode-segmentation 套件。
+
 ## struct、enum 與 newtype
-Duration: 12
+Duration: 15
 
 ### 用 enum 取代意義不明的 bool
 
@@ -516,6 +679,56 @@ fn main() {
 - **建構函式**用 `new()`；有多種建構方式時用 `new_with_foo()` 或 `from_foo()`；可能失敗則用 `try_new()` 回傳 `Result`。
 - **getter**：`foo()` 回傳參考（`Copy` 型別回傳值）、`foo_mut()`、`set_foo()`，不要加 `get_` 前綴。
 
+### 方法的三種 self
+
+```rust
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+struct Request {
+    url: String,
+    retries: u32,
+    timeout_seconds: u64,
+}
+
+impl Request {
+    fn new(url: &str) -> Self {
+        Self {
+            url: url.to_string(),
+            timeout_seconds: 30,
+            ..Self::default()
+        }
+    }
+
+    fn can_retry(&self) -> bool {
+        self.retries < 3
+    }
+
+    fn record_retry(&mut self) {
+        self.retries += 1;
+    }
+
+    fn into_url(self) -> String {
+        self.url
+    }
+}
+
+fn main() {
+    let mut request = Request::new("https://example.com");
+    while request.can_retry() {
+        request.record_retry();
+    }
+    println!("{request:?}");
+    println!("{}", request.into_url());
+}
+```
+
+| 接收者 | 意思 | 呼叫之後 |
+|--------|------|----------|
+| `&self` | 只讀 | 還能用 |
+| `&mut self` | 會修改 | 還能用，變數要宣告 `mut` |
+| `self` | 拿走整個值 | 不能再用，名稱慣例是 `into_` 開頭 |
+
+沒有 `self` 的 `new` 稱為關聯函式，用 `Request::new(...)` 呼叫。`..Self::default()` 表示其餘欄位沿用預設值。
+
 ### newtype：避免混用相同的底層型別
 
 ```rust
@@ -536,6 +749,111 @@ fn main() {
 ```
 
 如果兩個參數都是 `u64`，編譯器就無法阻止你把順序傳反；用 newtype 而不是 `type` 別名，錯誤會在編譯期就被抓到。
+
+## 模式匹配
+Duration: 8
+
+### enum 可以帶資料，match 負責拆開
+
+```rust
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum Event {
+    Login { user: String },
+    Upload { bytes: u64 },
+    Logout,
+}
+
+fn describe(event: &Event) -> String {
+    match event {
+        Event::Login { user } => format!("{user} 登入"),
+        Event::Upload { bytes: 0 } => String::from("上傳了空檔案"),
+        Event::Upload { bytes } if *bytes >= 1_000_000 => String::from("上傳了大檔案"),
+        Event::Upload { bytes } => format!("上傳 {bytes} bytes"),
+        Event::Logout => String::from("登出"),
+    }
+}
+
+fn main() {
+    let events = [
+        Event::Login {
+            user: String::from("alice"),
+        },
+        Event::Upload { bytes: 0 },
+        Event::Upload { bytes: 2_000_000 },
+        Event::Upload { bytes: 512 },
+        Event::Logout,
+    ];
+    for event in &events {
+        println!("{}", describe(event));
+    }
+}
+```
+
+`match` 由上往下比對，第一個符合的就執行。`if *bytes >= 1_000_000` 是附加條件，稱為 match guard。
+
+### 漏掉一種，編譯器會告訴你
+
+```rust
+// 反例：少了 Event::Logout
+enum Event {
+    Login { user: String },
+    Upload { bytes: u64 },
+    Logout,
+}
+
+fn describe(event: &Event) -> String {
+    match event {
+        Event::Login { user } => format!("{user} 登入"),
+        Event::Upload { bytes } => format!("上傳 {bytes} bytes"),
+    }
+}
+
+fn main() {
+    println!("{}", describe(&Event::Logout));
+}
+```
+
+```console
+error[E0004]: non-exhaustive patterns: `&Event::Logout` not covered
+```
+
+Negative
+: 不要急著加上 `_ =>` 讓它通過。日後 enum 多了一種情況，`_` 會默默吃掉它，編譯器就不會再提醒你有哪些地方要改。
+
+### 不一定要用 match
+
+| 你在乎的是 | 用 |
+|------------|----|
+| 每一種情況都要處理 | `match` |
+| 只有一種情況要做事 | `if let` |
+| 不符合就提早離開 | `let ... else`（下一章有範例） |
+| 只想知道符不符合 | `matches!` |
+
+```rust
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Status {
+    Active,
+    Suspended { days: u32 },
+    Closed,
+}
+
+fn can_login(status: Status) -> bool {
+    matches!(status, Status::Active | Status::Suspended { days: 0 })
+}
+
+fn main() {
+    for status in [
+        Status::Active,
+        Status::Suspended { days: 7 },
+        Status::Closed,
+    ] {
+        println!("{status:?} 可以登入：{}", can_login(status));
+        if let Status::Suspended { days } = status {
+            println!("還要停權 {days} 天");
+        }
+    }
+}
+```
 
 ## 錯誤處理：Option 與 Result
 Duration: 10
@@ -586,8 +904,96 @@ fn main() {
 - `assert!` 要附上說明預期的訊息。
 - 絕對不要在 first-party 程式碼用 `catch_unwind` 當作正常錯誤處理。
 
+## 集合：Vec 與 HashMap
+Duration: 10
+
+### 讀取：索引還是 get
+
+| 寫法 | 不存在時 | 使用時機 |
+|------|----------|----------|
+| `items[index]`、`map[key]` | panic | 確定一定存在 |
+| `items.get(index)`、`map.get(key)` | 回傳 `None` | 索引或 key 來自外部 |
+
+### entry：沒有就新增，有就更新
+
+```rust
+use std::collections::HashMap;
+
+fn count_words(text: &str) -> HashMap<&str, usize> {
+    let mut counts = HashMap::new();
+    for word in text.split_whitespace() {
+        *counts.entry(word).or_insert(0) += 1;
+    }
+    counts
+}
+
+fn group_by_length<'a>(words: &[&'a str]) -> HashMap<usize, Vec<&'a str>> {
+    let mut groups: HashMap<usize, Vec<&str>> = HashMap::new();
+    for word in words {
+        groups.entry(word.len()).or_default().push(word);
+    }
+    groups
+}
+
+fn main() {
+    let counts = count_words("go rust go zig go");
+    println!("{:?} {:?}", counts.get("go"), counts.get("java"));
+    let groups = group_by_length(&["go", "rust", "c", "java"]);
+    println!("{:?}", groups.get(&4));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn counts_and_groups() {
+        let counts = count_words("go rust go");
+        assert_eq!(counts.get("go"), Some(&2), "go 出現兩次");
+        assert_eq!(counts.get("java"), None, "沒出現的字不該有紀錄");
+        let groups = group_by_length(&["go", "rust", "java"]);
+        assert_eq!(groups.get(&4), Some(&vec!["rust", "java"]), "依長度分組");
+    }
+}
+```
+
+`entry` 只查一次 key，不必先 `contains_key` 再 `insert`。
+
+Negative
+: HashMap 的走訪順序不固定，每次執行都可能不同。需要固定順序時改用 BTreeMap，它會依 key 排序。
+
+### 不能一邊走訪，一邊增刪
+
+```rust
+// 反例：for 正在借用 jobs，迴圈裡卻要刪除元素
+fn main() {
+    let mut jobs = vec![3, 0, 5];
+    for (index, job) in jobs.iter().enumerate() {
+        if *job == 0 {
+            jobs.remove(index);
+        }
+    }
+    println!("{jobs:?}");
+}
+```
+
+```console
+error[E0502]: cannot borrow `jobs` as mutable because it is also borrowed as immutable
+  = help: consider using an index-based loop instead, or collecting modifications into a separate collection
+```
+
+在許多語言裡，這種寫法會跳過元素或在執行時才出錯。Rust 用 `retain` 表達「留下符合條件的」：
+
+```rust
+fn main() {
+    let mut jobs = vec![3, 0, 5];
+    jobs.retain(|job| *job != 0);
+    println!("{jobs:?}");
+}
+```
+
 ## trait 與迭代器
-Duration: 12
+Duration: 17
 
 ### 實作標準 trait，而不是自創方法
 
@@ -626,6 +1032,44 @@ fn main() {
 
 這裡用 `use std::fmt;` 後寫 `fmt::Display`：風格指南建議「一個 `use` 只匯入一個模組」、不使用 `use x::*`，且對 top-level 函式透過模組呼叫。
 
+### 預設方法：共同的行為只寫一次
+
+```rust
+trait Notifier {
+    fn send(&self, message: &str) -> String;
+
+    fn send_urgent(&self, message: &str) -> String {
+        self.send(&format!("【緊急】{message}"))
+    }
+}
+
+struct Email;
+struct Sms;
+
+impl Notifier for Email {
+    fn send(&self, message: &str) -> String {
+        format!("寄信：{message}")
+    }
+}
+
+impl Notifier for Sms {
+    fn send(&self, message: &str) -> String {
+        format!("簡訊：{message}")
+    }
+
+    fn send_urgent(&self, message: &str) -> String {
+        self.send(&format!("[急] {message}"))
+    }
+}
+
+fn main() {
+    println!("{}", Email.send_urgent("主機離線"));
+    println!("{}", Sms.send_urgent("主機離線"));
+}
+```
+
+`Email` 只實作 `send` 就能用 `send_urgent`；`Sms` 想縮短文字，就自己覆寫。
+
 ### 迭代器
 
 ```rust
@@ -649,12 +1093,223 @@ fn main() {
 - 避免過長的鏈式呼叫，尤其不要把長鏈放在 `for` 的標頭；先指派給變數。
 - 沒有充分理由不要用 `for_each`，用 `for` 迴圈。
 
+### 三種走訪方式
+
+| `for` 的寫法 | 等同於 | 拿到的元素 | 原本的集合 |
+|--------------|--------|------------|------------|
+| `for x in &items` | `items.iter()` | `&T` | 還能用 |
+| `for x in &mut items` | `items.iter_mut()` | `&mut T` | 還能用，內容可能變了 |
+| `for x in items` | `items.into_iter()` | `T` | 被拿走，不能再用 |
+
+```rust
+fn main() {
+    let mut prices = vec![100, 250, 80];
+    for price in &mut prices {
+        *price += 10;
+    }
+    let total: i32 = prices.iter().sum();
+    let labels: Vec<String> = prices
+        .into_iter()
+        .map(|price| format!("{price} 元"))
+        .collect();
+    println!("{labels:?}，共 {total} 元");
+}
+```
+
+### 迭代器是惰性的
+
+`map`、`filter` 只是描述要做什麼，遇到 `collect`、`sum` 或 `for` 才會真的執行：
+
+```rust
+// 反例：什麼都不會印出來
+fn main() {
+    let names = ["alice", "bob"];
+    names.iter().map(|name| println!("{name}"));
+}
+```
+
+```console
+warning: unused `Map` that must be used
+  = note: iterators are lazy and do nothing unless consumed
+```
+
+### collect 也能收集 Result
+
+逐一解析時，只要有一個失敗就整批失敗，不用自己寫迴圈：
+
+```rust
+use std::num::ParseIntError;
+
+fn parse_ports(text: &str) -> Result<Vec<u16>, ParseIntError> {
+    text.split(',').map(|part| part.trim().parse()).collect()
+}
+
+fn main() {
+    println!("{:?}", parse_ports("80, 443"));
+    println!("{:?}", parse_ports("80, http"));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn one_bad_port_fails_the_whole_list() {
+        assert_eq!(parse_ports("80, 443"), Ok(vec![80, 443]), "都合法");
+        assert!(parse_ports("80, http").is_err(), "http 不是數字");
+    }
+}
+```
+
 ### trait 的使用時機
 
 只有三種情況才定義 trait：為了泛型、為了接受或回傳 `impl` / `dyn Trait`，或是 extension trait（名稱以 `Ext` 結尾）。**不要只為了組織程式碼而定義 trait**，那是 inherent `impl` 的工作。
 
-## 模組、文件與測試
+## 閉包：Fn、FnMut 與 FnOnce
 Duration: 10
+
+### 閉包是能記住周圍變數的函式
+
+前面的 `|job| *job != 0` 就是閉包。它和一般函式的差別是可以**直接使用外面的變數**。
+
+閉包怎麼使用那些變數，決定了它能被呼叫幾次：
+
+| 閉包對外面的變數 | 實作的 trait | 可以呼叫 |
+|------------------|--------------|----------|
+| 只讀 | `Fn`、`FnMut`、`FnOnce` | 很多次 |
+| 會修改 | `FnMut`、`FnOnce` | 很多次，但要宣告成 `mut` |
+| 會把它用掉 | 只有 `FnOnce` | 一次 |
+
+你不需要自己標註，編譯器會看閉包的內容決定。
+
+### 寫函式時，該要求哪一個
+
+```rust
+fn matching<'a>(lines: &[&'a str], rule: impl Fn(&str) -> bool) -> Vec<&'a str> {
+    lines.iter().copied().filter(|line| rule(line)).collect()
+}
+
+fn visit_all(lines: &[&str], mut visit: impl FnMut(&str)) {
+    for line in lines {
+        visit(line);
+    }
+}
+
+fn finish(task: impl FnOnce() -> String) -> String {
+    task()
+}
+
+fn main() {
+    let lines = ["GET /", "POST /login", "GET /health"];
+
+    let prefix = String::from("GET");
+    println!("{:?}", matching(&lines, |line| line.starts_with(&prefix)));
+
+    let mut total = 0;
+    visit_all(&lines, |line| total += line.len());
+    println!("共 {total} bytes");
+
+    let report = String::from("處理完成");
+    println!("{}", finish(|| report));
+}
+```
+
+從最寬鬆的開始選，呼叫你的人限制最少：
+
+1. 只呼叫一次，用 `FnOnce`。
+2. 會呼叫很多次，用 `FnMut`。
+3. 會同時從多個地方呼叫，或不允許它改變狀態，才用 `Fn`。
+
+### move 不等於只能呼叫一次
+
+`move` 決定變數**怎麼進到**閉包裡：把所有權搬進去。能呼叫幾次，要看閉包**怎麼使用**它。
+
+```rust
+use std::thread;
+
+fn main() {
+    let name = String::from("worker");
+    let greet = move || println!("我是 {name}");
+    greet();
+    greet();
+
+    let jobs = [1, 2, 3];
+    let handle = thread::spawn(move || jobs.iter().sum::<i32>());
+    match handle.join() {
+        Ok(total) => println!("總和 {total}"),
+        Err(_) => println!("執行緒 panic 了"),
+    }
+}
+```
+
+`greet` 有 `move`，但只是讀取 `name`，所以可以一直呼叫。`thread::spawn` 需要 `move`，是因為新的執行緒可能比 `main` 裡的變數活得更久。
+
+真的把變數用掉，才只能呼叫一次：
+
+```rust
+// 反例：drop 用掉了 report，第二次呼叫已經沒有東西可用
+fn main() {
+    let report = String::from("月報");
+    let send = move || drop(report);
+    send();
+    send();
+}
+```
+
+```console
+error[E0382]: use of moved value: `send`
+note: closure cannot be invoked more than once because it moves the variable `report` out of its environment
+note: this value implements `FnOnce`, which causes it to be moved when called
+```
+
+## 模組、文件與測試
+Duration: 13
+
+### 模組：預設都是私有的
+
+```rust
+mod account {
+    #[derive(Debug, Default)]
+    pub struct Account {
+        balance: u64,
+    }
+
+    impl Account {
+        pub fn deposit(&mut self, amount: u64) {
+            self.balance += amount;
+        }
+
+        pub fn try_withdraw(&mut self, amount: u64) -> Option<u64> {
+            self.balance = self.balance.checked_sub(amount)?;
+            Some(self.balance)
+        }
+    }
+}
+
+use account::Account;
+
+fn main() {
+    let mut account = Account::default();
+    account.deposit(100);
+    println!("{:?}", account.try_withdraw(30));
+    println!("{:?}", account.try_withdraw(500));
+}
+```
+
+`Account` 是公開的，但欄位 `balance` 不是，所以外面只能透過方法修改，餘額不可能被改成不合理的值。直接寫 `account.balance = 1_000_000` 會得到這個錯誤：
+
+```console
+error[E0616]: field `balance` of struct `Account` is private
+```
+
+| 寫法 | 誰看得到 |
+|------|----------|
+| 不寫 | 同一個模組，以及它的子模組 |
+| `pub(super)` | 再加上一層的模組 |
+| `pub(crate)` | 整個 crate，但不對外公開 |
+| `pub` | 所有人，前提是外層模組也看得到 |
+
+程式變大時，把 `mod account { ... }` 的內容搬到 `src/account.rs`，原處只留 `mod account;`，其他程式碼不用改。
 
 ### 完整範例
 
@@ -713,6 +1368,17 @@ Duration: 5
 | 文件 | 公開 API 有文件，註明 panic 與錯誤 | `clippy::missing_*_doc` |
 | unsafe | 避免；必要時加 `SAFETY:` 註解 | `unsafe_code = "forbid"` |
 
+### 看到這個錯誤，先想這件事
+
+| 錯誤 | 白話 | 先試試 |
+|------|------|--------|
+| E0502 | 有人在看，你卻要改 | 先用完舊的借用再修改；刪元素用 `retain` |
+| E0382 | 東西已經被拿走 | 改成借用 `&`，或確認真的需要兩份才 `clone()` |
+| E0004 | `match` 漏了情況 | 補上那一種，不要急著寫 `_` |
+| E0616 | 欄位是私有的 | 用它提供的方法 |
+
+執行 `rustc --explain E0502` 可以看到完整說明。
+
 ### 提交前的一鍵檢查
 
 ```console
@@ -728,6 +1394,7 @@ python3 scripts/check_snippets.py codelabs/tutorials/*.md
 - [The Rust Programming Language](https://doc.rust-lang.org/book/)
 - [Rust API Guidelines](https://rust-lang.github.io/api-guidelines/)
 - [Comprehensive Rust（Google）](https://google.github.io/comprehensive-rust/)
+- [Rust 入门到精通（知乎專欄，簡體中文）](https://www.zhihu.com/column/c_2110847314189460371)：每篇只講一個主題，附練習題
 
 Positive
 : 完成！你已經看過一遍 Rust 的核心觀念，並且知道每一個觀念在業界風格指南裡對應的要求。
