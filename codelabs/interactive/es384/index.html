@@ -305,7 +305,7 @@ pub fn verify(public_key: &amp;ProjectivePoint, message: &amp;[u8], (r, s): (Sca
 }</code></pre></div>
 
   <h3 style="font-size:28px">k 用兩次，私鑰就沒了</h3>
-  <p><span>這裡用的是真正的 P-384。選「重複使用」，再按下按鈕，你會從兩個簽章直接算出私鑰。Sony PS3 的簽章金鑰就是這樣洩漏的。</span></p>
+  <p><span>這裡用的是真正的 P-384。選「重複使用」，再按下按鈕，你會從兩個簽章直接算出私鑰。<a href="https://www.bbc.com/news/technology-12116051">Sony PS3 的簽章金鑰就是這樣洩漏的</a>。</span></p>
   <div class="two" data-part="reuse">
     <div class="stack">
       <div class="row" role="group" aria-label="k 的產生方式"><button id="k-safe" aria-pressed="false">每次推導新的 k</button><button id="k-same" aria-pressed="true">重複使用同一個 k</button></div>

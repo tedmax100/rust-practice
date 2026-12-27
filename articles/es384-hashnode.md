@@ -193,7 +193,7 @@ pub fn verify(public_key: &ProjectivePoint, message: &[u8], (r, s): (Scalar, Sca
 
 ### k 用兩次，私鑰就沒了
 
-ECDSA 最危險的地方在 k。同一個 k 簽了兩則訊息，**任何人**都能算出你的私鑰。Sony PS3 的簽章金鑰就是這樣洩漏的。
+ECDSA 最危險的地方在 k。同一個 k 簽了兩則訊息，**任何人**都能算出你的私鑰。[Sony PS3 的簽章金鑰就是這樣洩漏的](https://www.bbc.com/news/technology-12116051)。
 
 按下按鈕，親手算一次：
 
