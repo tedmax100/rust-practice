@@ -30,6 +30,8 @@ jobs:
       - uses: actions/setup-go@v7
         with:
           go-version: stable
+          # go.mod 不在根目錄，要指定位置才能快取。
+          cache-dependency-path: examples/es384-jwt-go/go.sum
 
       - name: Install Rust components
         run: rustup component add rustfmt clippy
