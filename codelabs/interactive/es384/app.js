@@ -352,16 +352,16 @@
     $('gap').disabled = quantum;
     $('gap-n').textContent = power.toFixed(2);
     const sup = n => String(n).replace(/\d/g, c => '⁰¹²³⁴⁵⁶⁷⁸⁹'[c]);
-    const rows = [['P-256', 256], ['P-384', 384]].map(([name, size]) => {
+    const rows = [['P-256', 256, '估計數十分鐘到數十天'], ['P-384', 384, '約為 P-256 的 3.6 倍時間']].map(([name, size, time]) => {
       const cost = Math.round(size * power);
-      return { name, cost, broken: quantum || cost <= 80 };
+      return { name, cost, time, broken: quantum || cost <= 80 };
     });
-    $('gap-bars').innerHTML = rows.map(({ name, cost, broken }) => `<b>${name}</b><div class="track">
+    $('gap-bars').innerHTML = rows.map(({ name, cost, time, broken }) => `<b>${name}</b><div class="track">
       <div class="${broken ? 'broken' : ''}" style="width:${quantum ? 100 : cost / 1.92}%"></div>
-      <span>${quantum ? '可以破解' : `2${sup(cost)} 步`}</span>${quantum ? '' : `<em style="left:${80 / 1.92}%"></em>`}</div>`).join('');
+      <span>${quantum ? time : `2${sup(cost)} 步`}</span>${quantum ? '' : `<em style="left:${80 / 1.92}%"></em>`}</div>`).join('');
     const [small, large] = rows;
     $('gap-say').innerHTML = quantum
-      ? '<b class="bad">兩條都倒。</b>Shor 演算法專門解這類問題，曲線加大只能稍微拖延。這時要換成 ML-DSA 這類後量子演算法。'
+      ? '<b class="bad">兩條都倒。</b>Shor 演算法專門解這類問題，曲線加大只能稍微拖延。<b>這種機器目前還不存在</b>，時間是論文估算：256 位元曲線從 <a href="https://arxiv.org/abs/2603.28846">18～23 分鐘</a>到<a href="https://www.ionq.com/blog/the-first-full-stack-blueprint-for-breaking-256-bit-elliptic-curve-signatures">每次嘗試約 26 天</a>，看硬體而定；P-384 的運算量約為 <a href="https://arxiv.org/abs/1706.06752">3.6 倍</a>。要趕在機器出現前，換成 ML-DSA 這類後量子演算法。'
       : large.broken ? '<b class="bad">兩條都進入可破解的範圍。</b>'
         : small.broken ? '<b class="bad">P-256 倒了，P-384 還撐著。</b>這段差距就是換到 ES384 買到的安全餘裕。'
           : '兩條都離虛線很遠，目前都算不完。';
