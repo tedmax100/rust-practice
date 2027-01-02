@@ -8,6 +8,7 @@ CLAAT=${CLAAT:-$(command -v claat || echo "$HOME/go/bin/claat")}
 python3 codelabs/lint_callouts.py codelabs/tutorials/*.md
 python3 scripts/check_snippets.py codelabs/tutorials/*.md
 node scripts/check_interactive.mjs
+node scripts/check_mut_borrow.mjs
 
 rm -rf codelabs/generated
 mkdir -p codelabs/generated

@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>&amp;mut 互動圖解</title>
+<meta name="claude:search" content="Rust 可變借用 &amp;mut 的互動圖解，繁體中文，附 Go 對照。讀者可以借出鑰匙、調換程式的順序、切開 slice、選擇借哪個欄位，頁面會畫出每個借用活多久，並顯示和 rustc 相同的錯誤訊息。白底配群青色與黃色鑰匙。也可稱為借用檢查器、borrow checker、E0499、E0502 視覺化教學。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Noto+Sans+TC:wght@400;700&family=Noto+Serif+TC:wght@600&family=Spectral:wght@500&display=swap">
+<style>
+:root{color-scheme:light dark;
+  --bg:light-dark(#fff,#0d0e18);--ink:light-dark(#14110f,#eceaf2);--soft:light-dark(#5a5b66,#a5a6b8);
+  --blue:light-dark(#1d2bd8,#95a0ff);--field:#1d2bd8;--grey:light-dark(#eceef3,#1a1c2b);--line:light-dark(#cfd2dc,#34374c);
+  --red:light-dark(#d1290f,#ff7a61);--on:light-dark(#fff,#0d0e18);--key:#ffc21a;--onkey:#14110f;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:64px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.75 Inter,"Noto Sans TC",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Spectral,"Noto Serif TC",Georgia,serif;font-weight:500;line-height:1.25;margin:0;text-wrap:balance;word-break:keep-all;overflow-wrap:anywhere}
+h1{font-size:clamp(34px,5vw,52px);line-height:1.12}h2{font-size:clamp(28px,3.6vw,40px)}h3{font-size:22px}
+p{margin:0;max-width:62ch}a{color:var(--blue)}
+section,header,footer{padding:clamp(40px,5vw,72px) max(5vw,16px)}
+section>*,header>*,footer>*{width:100%;max-width:1180px;margin-inline:auto}
+section{display:grid;gap:28px;border-top:1px solid var(--line)}
+section>p{margin-block:-14px 0;max-width:1180px}section>p>span{display:block;max-width:62ch}
+nav{position:sticky;top:0;z-index:2;padding-inline:max(5vw,16px);background:var(--bg);border-bottom:1px solid var(--line)}
+nav div{display:flex;gap:4px;overflow-x:auto;max-width:1180px;margin:auto}
+nav a{flex:none;padding:12px 16px 12px 0;color:var(--ink);text-decoration:none;font-size:15px}nav a:hover{color:var(--blue);text-decoration:underline}
+.two{display:grid;gap:clamp(20px,3vw,44px);grid-template-columns:minmax(0,1fr)}
+@media(min-width:820px){.two{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.wide{grid-template-columns:minmax(0,5fr) minmax(0,6fr)}}
+.stack{display:grid;gap:16px;align-content:start}
+.row{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
+svg{display:block;width:100%;height:auto}
+svg text{font-family:Inter,"Noto Sans TC",sans-serif;fill:var(--ink)}svg text.m{font-family:var(--mono)}
+label{display:block;font-size:15px;font-weight:600}
+input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--blue)}
+select{width:100%;min-height:44px;font:16px/1.4 var(--mono);padding:8px 12px;color:var(--ink);background:var(--bg);border:1px solid var(--soft);border-radius:4px}
+button,.button{font:600 15px/1.2 Inter,"Noto Sans TC",sans-serif;min-height:44px;padding:8px 16px;border:1px solid var(--blue);border-radius:4px;background:var(--bg);color:var(--blue);cursor:pointer}
+button:hover{background:var(--grey)}button:disabled{opacity:.35;cursor:default}button[aria-pressed=true],button.main{background:var(--blue);color:var(--on)}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+code{font-family:var(--mono);font-size:.9em;overflow-wrap:anywhere}
+pre{margin:0;padding:16px;overflow-x:auto;background:var(--grey);border-radius:4px;line-height:1.6}pre code{overflow-wrap:normal;font-size:13.5px;tab-size:4}
+pre .now{display:inline-block;min-width:100%;background:var(--key);color:var(--onkey)}
+figure{margin:0;display:grid;gap:10px;align-content:start}figcaption{font-size:14px;color:var(--soft)}
+.bad{color:var(--red)}.good{color:var(--blue)}
+table{border-collapse:collapse;width:100%}td,th{text-align:left;vertical-align:top;padding:10px 12px 10px 0;border-bottom:1px solid var(--line);font-size:15px}
+.scroll{overflow-x:auto}
+/* 首屏 */
+header{background:var(--field);color:#fff}header .two{align-items:center}header p{font-size:18px}
+header button{background:transparent;color:#fff;border-color:#fff}header button:hover{background:#fff;color:#1d2bd8}
+header button.main{background:var(--key);border-color:var(--key);color:var(--onkey)}header button.main:hover{background:#fff}
+header :focus-visible{outline-color:#fff}
+header svg text{fill:#fff}#hero-say{min-height:5.25em}
+/* 程式加上借用的存活範圍 */
+.lab{display:grid;gap:14px;align-content:start;--h:34px}.lab.moves{--h:46px}
+.lanes{display:grid;grid-template-columns:auto minmax(0,1fr);background:var(--grey);border-radius:4px;padding-block:8px}
+.gutter{display:grid;grid-auto-columns:max-content;column-gap:8px;padding:0 12px;border-right:1px solid var(--line)}
+.gutter span{font:600 12.5px/1 var(--mono);display:flex;align-items:center;justify-content:center;white-space:nowrap}
+.gutter i{justify-self:center;width:14px;margin-block:8px;border-radius:7px;border:2px solid var(--blue);background:var(--bg)}
+.gutter i.mut{background:var(--key);border-color:var(--ink)}
+.gutter i.once{width:14px;height:14px;align-self:center;margin:0}
+.src{overflow-x:auto;display:grid;grid-auto-rows:var(--h);align-content:start}
+.src div{display:flex;align-items:center;gap:10px;padding-inline:12px;min-width:max-content;white-space:pre;font:14px/1 var(--mono)}
+.src div.head{font:600 12.5px/1 Inter,"Noto Sans TC",sans-serif;color:var(--soft)}
+.src div.wrong{background:var(--red);color:var(--on)}.src b{font-weight:400;color:var(--soft);min-width:1ch}.src .wrong b{color:inherit}
+.src button{min-height:36px;min-width:40px;padding:0;font-size:16px}.src em{display:flex;gap:8px;font-style:normal}
+/* 手機上把按鈕移到程式下面，程式才放得下 */
+@media(max-width:619px){.gutter{padding:0 8px}.src div{font-size:13px}.lab.moves{--h:84px}
+  .moves .gutter,.moves .src{grid-template-rows:34px repeat(5,var(--h))!important}
+  .moves .src div:not(.head){display:grid;grid-template-columns:auto 1fr;align-content:center;gap:8px 10px}.moves .src em{grid-area:2/2}}
+.verdict{display:grid;gap:4px;padding-left:14px;border-left:4px solid var(--blue)}.verdict.no{border-color:var(--red)}
+.verdict strong{font:500 24px/1.3 Spectral,"Noto Serif TC",serif;color:var(--blue)}.verdict.no strong{color:var(--red)}
+/* 數字格 */
+.cells{display:flex;flex-wrap:wrap;gap:6px}.cells button{flex:1 1 44px;max-width:56px;min-height:56px;font:600 20px/1 var(--mono);padding:0;position:relative}
+.cells button.left{background:var(--key);color:var(--onkey);border-color:var(--ink)}.cells button.right{background:#14110f;color:var(--key);border:2px solid var(--key)}
+/* 六格總覽 */
+.six{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}
+.six a{display:grid;grid-template-rows:auto 1fr auto;color:var(--ink);text-decoration:none;border:2px solid var(--field);border-radius:6px;overflow:hidden;background:var(--bg)}
+.six a:hover{border-color:var(--ink)}.six h3{background:var(--field);color:#fff;padding:12px 16px;font-size:21px}
+.six p{padding:12px 16px;background:var(--grey);font-weight:600;font-size:15.5px}
+.six svg{padding:10px 12px;align-self:center}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="key" viewBox="0 0 66 28"><path d="M14 3a11 11 0 1 0 10.4 14.5H43v6h6v-6h5v5h6v-5h4v-7H24.4A11 11 0 0 0 14 3Zm0 7a4 4 0 1 1 0 8 4 4 0 0 1 0-8Z" fill="#ffc21a" fill-rule="evenodd" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></symbol>
+  <symbol id="eye" viewBox="0 0 48 32"><path d="M2 16C11 3 37 3 46 16 37 29 11 29 2 16Z" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/><circle cx="24" cy="16" r="6.5" fill="currentColor"/></symbol>
+  <symbol id="pen" viewBox="0 0 40 40"><path d="M5 35l3-12L27 4l9 9-19 19ZM8 23l9 9M23 8l9 9" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/></symbol>
+  <symbol id="no" viewBox="0 0 24 24"><path d="M4 4l16 16M20 4L4 20" stroke="var(--red)" stroke-width="5" stroke-linecap="round"/></symbol>
+  <marker id="tip" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="4.5" markerHeight="4.5" orient="auto-start-reverse"><path d="M0 0l10 5-10 5z" fill="context-stroke"/></marker>
+</svg>
+
+<header>
+  <div class="two wide">
+    <div class="stack">
+      <h1>&amp;mut：這段時間，只有我能碰</h1>
+      <p><code>&amp;mut</code> 看起來像「可以寫的指標」，但重點不在寫。它保證借用期間，<b>沒有別人能讀或寫</b>這份資料。</p>
+      <div class="row"><button id="hero-read">借一個 &amp;</button><button id="hero-write" class="main">借一個 &amp;mut</button><button id="hero-back">全部歸還</button></div>
+      <p id="hero-say" aria-live="polite">&nbsp;</p>
+    </div>
+    <svg id="hero" viewBox="0 0 560 360" role="img" aria-label="誰正在借用 data"></svg>
+  </div>
+</header>
+
+<nav aria-label="章節"><div>
+  <a href="#why">為什麼要管</a><a href="#overlap">不能重疊</a><a href="#phase">先讀再寫</a><a href="#scope">何時結束</a><a href="#split">切成兩塊</a><a href="#field">只借欄位</a><a href="#card">一張圖帶走</a>
+</div></nav>
+
+<section id="why">
+  <h2>兩個入口，同一塊記憶體，結果看運氣</h2>
+  <p><span>先看你熟悉的 Go。<code>view</code> 和 <code>data</code> 一開始共用同一塊記憶體。<code>append</code> 之後還共用嗎？答案藏在容量裡，程式碼上看不出來。</span></p>
+  <div class="two">
+    <div class="stack">
+      <div class="row" role="group" aria-label="data 的容量"><button id="cap-3" aria-pressed="true">容量 3，剛好滿</button><button id="cap-4" aria-pressed="false">容量 4，還有空位</button></div>
+      <pre><code id="why-code"></code></pre>
+      <div class="row"><button id="why-next" class="main">執行下一行</button><button id="why-reset">從頭來</button></div>
+      <p id="why-say" aria-live="polite"></p>
+    </div>
+    <figure>
+      <svg id="why-map" viewBox="0 0 520 300" role="img" aria-label="data 和 view 指向的記憶體"></svg>
+      <figcaption>箭頭表示變數指向哪一塊記憶體。</figcaption>
+    </figure>
+  </div>
+  <div class="scroll"><table>
+    <tr><th>語言</th><th>記憶體搬家後，再讀 view</th></tr>
+    <tr><td>Go</td><td>讀到舊資料。沒有錯誤，也沒有警告。</td></tr>
+    <tr><td>C</td><td><code>realloc</code> 搬家後，舊的那塊已經釋放。再讀就是 use-after-free。</td></tr>
+    <tr><td>Rust</td><td>編譯不過。就算容量夠、不會搬家，也一樣不准。它不賭運氣。</td></tr>
+  </table></div>
+</section>
+
+<section id="overlap">
+  <h2>規則只有一條：有人要寫，就不能重疊</h2>
+  <p><span>程式旁邊的長條，是每個借用<b>從建立到最後一次使用</b>的範圍。藍框是 <code>&amp;</code>，黃色是 <code>&amp;mut</code>。用箭頭調換順序，讓這段程式編譯得過。</span></p>
+  <div class="two wide">
+    <div class="lab moves" id="puzzle"></div>
+    <div class="stack">
+      <h3>兩種解法，印出的結果不同</h3>
+      <p id="puzzle-say" aria-live="polite"></p>
+      <table>
+        <tr><th>已經有人借</th><th>再借 <code>&amp;</code></th><th>再借 <code>&amp;mut</code></th></tr>
+        <tr><td><code>&amp;</code></td><td class="good">可以</td><td class="bad">E0502</td></tr>
+        <tr><td><code>&amp;mut</code></td><td class="bad">E0502</td><td class="bad">E0499</td></tr>
+      </table>
+      <p>所以 <code>&amp;</code> 也不只是「我不會改」。它還保證<b>我在看的時候，不會有人用 <code>&amp;mut</code> 改掉它</b>。</p>
+    </div>
+  </div>
+</section>
+
+<section id="phase">
+  <h2>先讀完，再動手改</h2>
+  <p><span>想做的事：如果有大於 5 的數字，就在最後加一個 0。一邊走訪一邊 <code>push</code> 會撞在一起，拆成兩個階段就沒事。</span></p>
+  <div class="two">
+    <figure>
+      <svg id="phase-map" viewBox="0 0 520 250" role="img" aria-label="先讀後寫的兩個階段"></svg>
+      <figcaption>點下面的數字，在大於 5 和不大於 5 之間切換。</figcaption>
+      <div class="cells" id="phase-cells"></div>
+      <p id="phase-say" aria-live="polite"></p>
+    </figure>
+    <div class="lab" id="phase-lab"></div>
+  </div>
+</section>
+
+<section id="scope">
+  <h2>最後一次使用，就是歸還的時候</h2>
+  <p><span>很多文章會教你用大括號把 <code>&amp;mut</code> 包起來。大多數時候不需要：編譯器看的是最後一次使用，不是大括號。</span></p>
+  <div class="two wide">
+    <div class="lab" id="scope-lab"></div>
+    <div class="stack">
+      <h3>什麼時候真的需要大括號</h3>
+      <p>有些型別在離開作用域時會執行收尾程式，也就是 <code>Drop</code>。收尾也算一次使用，所以借用會一路活到大括號結尾。</p>
+      <p>常見的有 <code>Drain</code>、<code>MutexGuard</code>（鎖）和 <code>RefMut</code>。這時候用大括號，或呼叫 <code>drop(x)</code> 提早結束。</p>
+      <p>對照 Go：<code>defer mu.Unlock()</code> 會等到整個函式結束才解鎖。Rust 的鎖等到大括號結尾，所以你可以用大括號決定要鎖多久。</p>
+    </div>
+  </div>
+</section>
+
+<section id="split">
+  <h2>要同時改兩塊，先證明它們不重疊</h2>
+  <p><span>Rust 可以同時改兩塊資料，只是要你說清楚。<code>split_at_mut</code> 從一個位置切開，左右各給一把鑰匙。拖動切點，再點格子改值。</span></p>
+  <div class="two">
+    <div class="stack">
+      <div><label for="split-mid">切在 <span id="split-n">2</span></label><input id="split-mid" type="range" min="0" max="7" value="2"></div>
+      <div class="cells" id="split-cells"></div>
+      <pre><code id="split-code"></code></pre>
+      <p id="split-say" aria-live="polite"></p>
+    </div>
+    <div class="stack">
+      <div class="lab" id="split-lab"></div>
+      <p id="split-note"></p>
+    </div>
+  </div>
+</section>
+
+<section id="field">
+  <h2>只借真正要改的那一個欄位</h2>
+  <p><span>編譯器分得清楚 <code>stats.rx</code> 和 <code>stats.tx</code> 是兩個不同的欄位。換換看 a 和 b 借的東西，哪些可以並存？</span></p>
+  <div class="two">
+    <div class="stack">
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px"><div><label for="field-a">a 借用</label><select id="field-a"></select></div><div><label for="field-b">b 借用</label><select id="field-b"></select></div></div>
+      <svg id="field-map" viewBox="0 0 520 220" role="img" aria-label="a 和 b 各自借走 stats 的哪一部分"></svg>
+      <p id="field-say" aria-live="polite"></p>
+    </div>
+    <div class="lab" id="field-pick"></div>
+  </div>
+  <div class="two">
+    <div class="stack">
+      <h3>參數寫得越窄，越好搭配</h3>
+      <p>編譯器檢查呼叫端時，<b>只看函式簽名，不看裡面做了什麼</b>。簽名寫 <code>&amp;mut Stats</code>，就是借走整個 <code>stats</code>，就算裡面只改了 <code>rx</code>。</p>
+      <p>方法的 <code>&amp;mut self</code> 也一樣。Go 的 <code>func (s *Stats)</code> 沒有這個限制，Rust 的方法呼叫期間會獨佔整個物件。</p>
+      <p>不過不用把每個方法都拆開。呼叫完就歸還的 <code>&amp;mut self</code> 很正常，真的卡住時再縮小範圍。</p>
+    </div>
+    <div class="lab" id="field-lab"></div>
+  </div>
+</section>
+
+<section id="card">
+  <h2>一張圖帶走</h2>
+  <p><span>點任何一格，回到那一段。</span></p>
+  <div class="six" id="six">
+    <a href="#overlap"><h3>&amp;mut 是獨佔</h3>
+      <svg viewBox="0 0 320 180" role="img" aria-label="鑰匙拿到資料時，其他人看不到">
+        <use href="#key" x="12" y="38" width="86" height="38"/><path d="M106 57h40" stroke="var(--blue)" stroke-width="4" marker-end="url(#tip)"/>
+        <g fill="var(--grey)" stroke="var(--ink)" stroke-width="2.5"><rect x="156" y="32" width="38" height="50"/><rect x="194" y="32" width="38" height="50"/><rect x="232" y="32" width="38" height="50"/><rect x="270" y="32" width="38" height="50"/></g>
+        <g color="var(--soft)"><use href="#eye" x="196" y="118" width="72" height="48"/></g><path d="M232 114V90" stroke="var(--soft)" stroke-width="3" stroke-dasharray="5 5"/><use href="#no" x="254" y="138" width="32" height="32"/>
+      </svg><p>借用期間，別人不能讀也不能寫</p></a>
+    <a href="#overlap"><h3>讀和寫不能重疊</h3>
+      <svg viewBox="0 0 320 180" role="img" aria-label="view 還沒用完，writer 不能插進來">
+        <rect x="12" y="22" width="14" height="136" rx="7" fill="none" stroke="var(--blue)" stroke-width="3"/><circle cx="46" cy="90" r="8" fill="#ffc21a" stroke="var(--ink)" stroke-width="2.5"/>
+        <g font-size="14.5"><text class="m" x="68" y="38">let view = &amp;data;</text><text class="m" x="68" y="96">let writer = &amp;mut data;</text><text class="m" x="68" y="154">show(view);</text></g><use href="#no" x="288" y="76" width="28" height="28"/>
+      </svg><p>view 後面還要用，writer 就不能插進來</p></a>
+    <a href="#phase"><h3>先讀，再寫</h3>
+      <svg viewBox="0 0 320 180" role="img" aria-label="先用 any 讀出判斷，再 push">
+        <g color="var(--blue)"><use href="#eye" x="14" y="22" width="66" height="44"/></g><path d="M47 76v28" stroke="var(--blue)" stroke-width="4" marker-end="url(#tip)"/><use href="#pen" x="22" y="118" width="50" height="50"/>
+        <g font-size="17"><text class="m" x="98" y="40">data.iter().any(…)</text><text class="m" x="98" y="140">data.push(0)</text></g><g font-size="15" style="opacity:.75"><text x="98" y="64">讀完得到判斷，歸還</text><text x="98" y="164">這時才借來寫</text></g>
+      </svg><p>把讀和寫分成兩個階段</p></a>
+    <a href="#scope"><h3>用完就歸還</h3>
+      <svg viewBox="0 0 320 180" role="img" aria-label="payload 最後一次使用後，就能讀整個 packet">
+        <rect x="14" y="20" width="14" height="82" rx="7" fill="#ffc21a" stroke="var(--ink)" stroke-width="2.5"/><path d="M8 122h304" stroke="var(--soft)" stroke-width="2.5" stroke-dasharray="6 6"/><circle cx="21" cy="150" r="7" fill="none" stroke="var(--blue)" stroke-width="3"/>
+        <g font-size="14.5"><text class="m" x="46" y="38">payload = &amp;mut packet[1..];</text><text class="m" x="46" y="96">payload[0] = 9;</text><text class="m" x="46" y="156">println!("{packet:?}");</text></g>
+      </svg><p>最後一次使用就結束，通常不用大括號</p></a>
+    <a href="#split"><h3>切成不重疊的兩塊</h3>
+      <svg viewBox="0 0 320 180" role="img" aria-label="split_at_mut 把資料切成左右兩塊，各有一把鑰匙">
+        <text class="m" x="160" y="24" font-size="17" text-anchor="middle">split_at_mut(2)</text>
+        <g stroke="var(--ink)" stroke-width="2.5"><g fill="#ffc21a"><rect x="40" y="44" width="56" height="44"/><rect x="96" y="44" width="56" height="44"/></g><g fill="#14110f" stroke="#ffc21a"><rect x="168" y="44" width="56" height="44"/><rect x="224" y="44" width="56" height="44"/></g></g>
+        <path d="M96 120V98" stroke="var(--blue)" stroke-width="4" marker-end="url(#tip)"/><path d="M224 120V98" stroke="var(--blue)" stroke-width="4" marker-end="url(#tip)"/><use href="#key" x="30" y="126" width="66" height="30"/><use href="#key" x="158" y="126" width="66" height="30"/><g font-size="16"><text class="m" x="104" y="148">left</text><text class="m" x="232" y="148">right</text></g>
+      </svg><p>範圍不重疊，就能同時修改</p></a>
+    <a href="#field"><h3>只借要改的欄位</h3>
+      <svg viewBox="0 0 320 180" role="img" aria-label="鑰匙借走 rx，眼睛仍然可以看 tx">
+        <rect x="186" y="16" width="120" height="148" rx="6" fill="var(--grey)" stroke="var(--ink)" stroke-width="2.5"/><text class="m" x="246" y="42" font-size="16" text-anchor="middle">stats</text>
+        <rect x="200" y="54" width="92" height="42" fill="#ffc21a" stroke="var(--ink)" stroke-width="2"/><text class="m" x="246" y="81" font-size="17" text-anchor="middle" style="fill:#14110f">rx</text><rect x="200" y="106" width="92" height="42" fill="var(--bg)" stroke="var(--blue)" stroke-width="3"/><text class="m" x="246" y="133" font-size="17" text-anchor="middle">tx</text>
+        <use href="#key" x="20" y="58" width="80" height="35"/><g color="var(--blue)"><use href="#eye" x="28" y="106" width="62" height="42"/></g><path d="M112 75h80" stroke="var(--blue)" stroke-width="4" marker-end="url(#tip)"/><path d="M112 127h80" stroke="var(--blue)" stroke-width="4" marker-end="url(#tip)"/>
+      </svg><p>rx 借出去了，tx 還能用</p></a>
+  </div>
+  <h3>卡住時，依序問自己三個問題</h3>
+  <div class="scroll"><table>
+    <tr><th>問題</th><th>可以試的做法</th></tr>
+    <tr><td>讀和寫能不能分開？</td><td>先算出判斷，或先把要改的收集起來，再一次修改。刪元素用 <code>retain</code>。</td></tr>
+    <tr><td>借用能不能早點結束？</td><td>把最後一次使用往前移。有 <code>Drop</code> 的型別用大括號或 <code>drop(x)</code>。</td></tr>
+    <tr><td>能不能只借一小塊？</td><td>用 <code>split_at_mut</code> 切開，或只把需要的欄位傳進函式。</td></tr>
+  </table></div>
+  <p><span>三個都不行，才考慮 <code>clone()</code>。</span></p>
+</section>
+
+<footer style="border-top:1px solid var(--line)">
+  <p>頁面上的借用判斷由一個小型檢查器算出，只支援沒有分支的程式。每次建置網站時，會拿每個範例和真正的 <code>rustc</code> 比對。</p>
+  <p>接著讀：<a href="https://tedmax100.github.io/rust-practice/rust-style-basics/">Rust 入門：從第一行就寫對</a>、<a href="https://tedmax100.github.io/rust-practice/rust-for-gophers/">Go 開發者學 Rust</a></p>
+</footer>
+
+<script src="borrow.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

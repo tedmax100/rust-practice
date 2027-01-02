@@ -450,7 +450,7 @@ fn main() {
 上面用 `let numbers: Vec<i32>` 標註，而不是 `.collect::<Vec<i32>>()`。
 
 ## 所有權與借用
-Duration: 16
+Duration: 20
 
 ### 三條規則
 
@@ -523,6 +523,57 @@ error[E0502]: cannot borrow `tags` as mutable because it is also borrowed as imm
 
 Positive
 : 借用到最後一次使用就結束，不必等到大括號結尾。把 `println!` 移到 `push` 前面，這段程式就能編譯。
+
+### 六張圖看懂 `&mut`
+
+`&mut` 的重點不是「可以改」，而是「**這段時間只有我能碰**」。
+
+![六張圖：&mut 是獨佔、讀和寫不能重疊、先讀再寫、用完就歸還、切成不重疊的兩塊、只借要改的欄位](img/mut-borrow.png)
+
+想動手試，打開 [&mut 互動圖解](https://tedmax100.github.io/rust-practice/mut-borrow/)：可以調換程式的順序，看每個借用活多久，以及編譯器為什麼拒絕。
+
+被編譯器擋下來時，依序問三個問題：
+
+1. 讀和寫能不能分開？先算出判斷，再修改。
+2. 借用能不能早點結束？把最後一次使用往前移。
+3. 能不能只借一小塊？下面就是兩種做法。
+
+### 同時改兩個地方
+
+兩個 `&mut` 只要借的範圍不重疊，就能同時存在。你要做的是讓編譯器看得出來：
+
+```rust
+struct Stats {
+    rx: u64,
+    tx: u64,
+}
+
+/// 只要求真正會改的欄位，不要求整個 `Stats`。
+fn add_bytes(counter: &mut u64, packet: &[u8]) {
+    *counter += packet.len() as u64;
+}
+
+fn main() {
+    // slice：從索引 2 切開，左右兩塊保證不重疊。
+    let mut data = [1, 2, 3, 4];
+    let (left, right) = data.split_at_mut(2);
+    left[0] = 10;
+    right[0] = 30;
+    println!("{data:?}");
+
+    // struct：rx 借出去修改時，tx 還能讀。
+    let mut stats = Stats { rx: 0, tx: 7 };
+    let tx = &stats.tx;
+    add_bytes(&mut stats.rx, b"ping");
+    println!("rx = {}, tx = {tx}", stats.rx);
+}
+```
+
+- 直接寫 `&mut data[0]` 和 `&mut data[2]` 會得到 E0499。編譯器不會比較索引的值，只知道 `data` 被借了兩次。
+- 如果 `add_bytes` 的參數是 `&mut Stats`，就會借走整個 `stats`，`tx` 便不能再用。編譯器只看函式簽名，不看裡面改了什麼。
+
+Negative
+: 很多文章教你用大括號提早結束借用，其實通常不需要。例外是有 `Drop` 的型別，例如 `MutexGuard` 和 `Drain`：它們離開作用域時還要收尾，借用會活到大括號結尾。
 
 ### 風格指南：函式參數要用最通用的借用型別
 
@@ -1373,6 +1424,7 @@ Duration: 5
 | 錯誤 | 白話 | 先試試 |
 |------|------|--------|
 | E0502 | 有人在看，你卻要改 | 先用完舊的借用再修改；刪元素用 `retain` |
+| E0499 | 兩個人同時要改 | 用 `split_at_mut` 切開，或只借需要的欄位 |
 | E0382 | 東西已經被拿走 | 改成借用 `&`，或確認真的需要兩份才 `clone()` |
 | E0004 | `match` 漏了情況 | 補上那一種，不要急著寫 `_` |
 | E0616 | 欄位是私有的 | 用它提供的方法 |

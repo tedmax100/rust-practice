@@ -288,6 +288,8 @@ fn main() {
 
 這條規則在編譯期就防止資料競爭與迭代中修改集合，等於把 Go 的 `go test -race` 搬到編譯器。
 
+Go 的 `append` 有時搬到新記憶體、有時寫在原地，所以兩個 slice 還共不共用要看容量。Rust 怎麼避開這個問題，可以在 [&mut 互動圖解](https://tedmax100.github.io/rust-practice/mut-borrow/) 一步一步看。
+
 ### 沒有垃圾回收，所以不能回傳區域變數的參考
 
 Go 的逃逸分析會把變數搬到堆上，所以回傳區域變數的指標是安全的。Rust 不會：
