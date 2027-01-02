@@ -81,6 +81,10 @@ ES384 就是 P-384 曲線加上 SHA-384。NSA 公告附錄的 CNSA 1.0 表格，
 Negative
 : ES384 不是終點。NIST IR 8547 規劃在 2030 年後不建議使用 RSA 與 ECDSA 簽章，2035 年後禁用，而 P-384 也包含在內。OWASP 指引還提到，NIST 將公布更積極的時程。
 
+如果有人找到更好的攻擊，曲線還剩多少安全餘裕？拖動看看：
+
+[互動圖：P-384 的安全餘裕](https://tedmax100.github.io/rust-practice/es384/?part=margin)
+
 ## 看懂 ES384 的格式
 Duration: 10
 
@@ -112,6 +116,10 @@ ECDSA 簽章是兩個 384 位元的整數 R 和 S。[RFC 7518](https://www.rfc-e
 |--------|------|------|----------|------------------------|
 | ES256 | P-256 | SHA-256 | 64 bytes | 約 128 位元（目前受質疑） |
 | ES384 | P-384 | SHA-384 | 96 bytes | 約 192 位元 |
+
+這兩個數字怎麼算出來，又怎麼驗證？下圖用小曲線走一遍，步驟和真正的 ES384 相同：
+
+[互動圖：不交出私鑰，也能證明你有私鑰](https://tedmax100.github.io/rust-practice/es384/?part=ecdsa)
 
 ### 用 Rust 手寫一次
 
@@ -491,6 +499,10 @@ Duration: 12
 | 自帶金鑰 | 把自己的公鑰放進標頭 | 只查本機清單 |
 | 跨服務重用 | 拿別的服務的 token 來用 | 檢查 `aud` |
 | 混用 token 種類 | 拿 ID token 當 access token | 檢查 `typ` |
+
+選一種攻擊，看寬鬆和嚴格的驗證端各會怎麼判斷：
+
+[互動圖：對 JWT 驗證端發動攻擊](https://tedmax100.github.io/rust-practice/es384/?part=attack)
 
 ### 演算法混淆
 

@@ -37,6 +37,11 @@ Duration: 5
 Positive
 : 刻意示範錯誤寫法的區塊，第一行會標註「反例」，建置檢查會略過它們，其餘範例必須通過全部檢查。反例後面的錯誤訊息是編譯器的實際輸出，只刪去無關的部分。
 
+### 直接在頁面上執行
+
+Positive
+: 範例下方有「執行」按鈕，不用安裝任何東西。標註「反例」的也可以：先看編譯器怎麼說，再自己改到編譯過。按「編輯」就能改，改壞了就按「還原」。程式會送到官方的 Rust Playground 編譯。
+
 ### 安裝環境
 
 安裝 Rust 工具鏈（含 `cargo`、`rustfmt`、`clippy`）：
@@ -458,6 +463,10 @@ Duration: 20
 2. 同一時間只有一個擁有者。
 3. 擁有者離開作用域，值就被釋放。
 
+選不同的寫法，看資料最後是誰的：
+
+[互動圖：這一行之後，資料是誰的？](https://tedmax100.github.io/rust-practice/diagrams/?part=move)
+
 ### 借用：不拿走所有權
 
 ```rust
@@ -530,7 +539,9 @@ Positive
 
 ![六張圖：&mut 是獨佔、讀和寫不能重疊、先讀再寫、用完就歸還、切成不重疊的兩塊、只借要改的欄位](img/mut-borrow.png)
 
-想動手試，打開 [&mut 互動圖解](https://tedmax100.github.io/rust-practice/mut-borrow/)：可以調換程式的順序，看每個借用活多久，以及編譯器為什麼拒絕。
+調換下面的程式順序，看每個借用活多久，以及編譯器為什麼拒絕。完整內容在 [&mut 互動圖解](https://tedmax100.github.io/rust-practice/mut-borrow/)。
+
+[互動圖：調換順序，讓它編譯得過](https://tedmax100.github.io/rust-practice/mut-borrow/?part=overlap)
 
 被編譯器擋下來時，依序問三個問題：
 
@@ -568,6 +579,8 @@ fn main() {
     println!("rx = {}, tx = {tx}", stats.rx);
 }
 ```
+
+[互動圖：切開 slice，同時改兩塊](https://tedmax100.github.io/rust-practice/mut-borrow/?part=split)
 
 - 直接寫 `&mut data[0]` 和 `&mut data[2]` 會得到 E0499。編譯器不會比較索引的值，只知道 `data` 被借了兩次。
 - 如果 `add_bytes` 的參數是 `&mut Stats`，就會借走整個 `stats`，`tx` 便不能再用。編譯器只看函式簽名，不看裡面改了什麼。
@@ -671,6 +684,8 @@ mod tests {
 | `title.get(0..6)` | 切在字的中間回傳 `None` |
 
 範圍來自使用者輸入時，用 `get` 或 `chars()`，不要直接切片。
+
+[互動圖：字串是一串 byte，不是一串字](https://tedmax100.github.io/rust-practice/diagrams/?part=utf8)
 
 Negative
 : 一個 char 也不一定等於畫面上的一個字。像 👨‍👩‍👧 這個表情符號看起來是一個，實際由 5 個 char 組成。要精確處理，可以用 unicode-segmentation 套件。
@@ -907,7 +922,7 @@ fn main() {
 ```
 
 ## 錯誤處理：Option 與 Result
-Duration: 10
+Duration: 13
 
 ### 何時用哪一個？
 
@@ -947,6 +962,35 @@ fn main() {
     println!("{fallback}");
 }
 ```
+
+### `?`：有錯就先離開
+
+一個函式裡有好幾步都可能失敗時，每一步都寫 `match` 會很長。在後面加上 `?`，成功就取出裡面的值繼續，失敗就直接回傳：
+
+```rust
+fn open_port(line: &str) -> Result<u16, &'static str> {
+    let text = line.strip_prefix("port=").ok_or("缺少 port=")?;
+    let port: u16 = text.parse().map_err(|_| "不是 0 到 65535 的整數")?;
+    if port < 1024 {
+        return Err("1024 以下需要管理員權限");
+    }
+    Ok(port)
+}
+
+fn main() {
+    for line in ["port=8080", "port=http", "8080", "port=80"] {
+        println!("{line} -> {:?}", open_port(line));
+    }
+}
+```
+
+- `ok_or` 把 `Option` 變成 `Result`：沒有值的時候，附上一個錯誤。
+- `map_err` 換掉錯誤的內容，讓它符合函式的回傳型別。
+- `?` 只能用在回傳 `Result` 或 `Option` 的函式裡。
+
+換不同的輸入，看程式走到哪一行就離開：
+
+[互動圖：? 從哪裡離開](https://tedmax100.github.io/rust-practice/diagrams/?part=question)
 
 ### 風格指南重點
 
@@ -1032,6 +1076,10 @@ fn main() {
 error[E0502]: cannot borrow `jobs` as mutable because it is also borrowed as immutable
   = help: consider using an index-based loop instead, or collecting modifications into a separate collection
 ```
+
+下圖是同樣的問題：一邊走訪，一邊 `push`。
+
+[互動圖：先讀完，再動手改](https://tedmax100.github.io/rust-practice/mut-borrow/?part=phase)
 
 在許多語言裡，這種寫法會跳過元素或在執行時才出錯。Rust 用 `retain` 表達「留下符合條件的」：
 
@@ -1184,6 +1232,10 @@ warning: unused `Map` that must be used
   = note: iterators are lazy and do nothing unless consumed
 ```
 
+執行時也不是「全部過濾完，再全部計算」，而是一次走完一個元素。所以 `take(2)` 拿滿兩個之後，後面的元素連看都不會看：
+
+[互動圖：迭代器一次只走一個元素](https://tedmax100.github.io/rust-practice/diagrams/?part=iter)
+
 ### collect 也能收集 Result
 
 逐一解析時，只要有一個失敗就整批失敗，不用自己寫迴圈：
@@ -1270,6 +1322,10 @@ fn main() {
 1. 只呼叫一次，用 `FnOnce`。
 2. 會呼叫很多次，用 `FnMut`。
 3. 會同時從多個地方呼叫，或不允許它改變狀態，才用 `Fn`。
+
+把三種閉包分別傳給三種要求，看哪些組合行得通：
+
+[互動圖：閉包配哪個 trait](https://tedmax100.github.io/rust-practice/diagrams/?part=closure)
 
 ### move 不等於只能呼叫一次
 

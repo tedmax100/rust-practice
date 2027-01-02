@@ -324,8 +324,8 @@ function Qc(a){a.c=Array.from(a.querySelectorAll("google-codelab-step"));Lc(a,sc
       wrapper.className = `codelab-code-wrapper theme-${currentTheme}`;
       
       const codeEl = pre.querySelector('code');
-      const rawText = codeEl ? codeEl.innerText : pre.innerText;
-      const lang = detectLanguage(codeEl, rawText);
+      const currentText = () => (codeEl ? codeEl.innerText : pre.innerText);
+      const lang = detectLanguage(codeEl, currentText());
 
       // Create Header
       const header = document.createElement('div');
@@ -349,14 +349,14 @@ function Qc(a){a.c=Array.from(a.querySelectorAll("google-codelab-step"));Lc(a,sc
       copyBtn.addEventListener('click', async (e) => {
         e.stopPropagation();
         try {
-          await navigator.clipboard.writeText(rawText);
+          await navigator.clipboard.writeText(currentText());
           copyBtn.innerHTML = `${getIcon('check')} <span class="btn-text" style="color:#10b981;font-weight:bold;">已複製！</span>`;
           setTimeout(() => {
             copyBtn.innerHTML = `${getIcon('copy')} <span class="btn-text">複製</span>`;
           }, 2000);
         } catch (err) {
           const ta = document.createElement('textarea');
-          ta.value = rawText;
+          ta.value = currentText();
           document.body.appendChild(ta);
           ta.select();
           document.execCommand('copy');

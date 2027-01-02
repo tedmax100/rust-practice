@@ -318,8 +318,8 @@ js_addition = """
       wrapper.className = `codelab-code-wrapper theme-${currentTheme}`;
       
       const codeEl = pre.querySelector('code');
-      const rawText = codeEl ? codeEl.innerText : pre.innerText;
-      const lang = detectLanguage(codeEl, rawText);
+      const currentText = () => (codeEl ? codeEl.innerText : pre.innerText);
+      const lang = detectLanguage(codeEl, currentText());
 
       // Create Header
       const header = document.createElement('div');
@@ -343,14 +343,14 @@ js_addition = """
       copyBtn.addEventListener('click', async (e) => {
         e.stopPropagation();
         try {
-          await navigator.clipboard.writeText(rawText);
+          await navigator.clipboard.writeText(currentText());
           copyBtn.innerHTML = `${getIcon('check')} <span class="btn-text" style="color:#10b981;font-weight:bold;">已複製！</span>`;
           setTimeout(() => {
             copyBtn.innerHTML = `${getIcon('copy')} <span class="btn-text">複製</span>`;
           }, 2000);
         } catch (err) {
           const ta = document.createElement('textarea');
-          ta.value = rawText;
+          ta.value = currentText();
           document.body.appendChild(ta);
           ta.select();
           document.execCommand('copy');
@@ -572,9 +572,17 @@ def escape_inline_code(match):
     return "<code>" + match.group(1).replace("<", "&lt;").replace(">", "&gt;") + "</code>"
 
 
+# 執行按鈕與嵌入互動圖。放在 codelab-elements.js 之後，它才建好程式碼區塊的外框。
+LAB_CSS = '<link rel="stylesheet" href="../claat-public/lab.css">'
+LAB_JS = '<script src="../claat-public/lab.js"></script>'
+
 for page in sorted(glob.glob(os.path.join(repo_root, "codelabs/generated/*/index.html"))):
     with open(page, "r", encoding="utf-8") as f:
         content = f.read()
+    content = INLINE_CODE.sub(escape_inline_code, content)
+    if LAB_JS not in content:
+        content = content.replace("</head>", f"  {LAB_CSS}\n</head>", 1)
+        content = content.replace("</body>", f"  {LAB_JS}\n</body>", 1)
     with open(page, "w", encoding="utf-8") as f:
-        f.write(INLINE_CODE.sub(escape_inline_code, content))
-    print(f"Escaped inline code in {page}")
+        f.write(content)
+    print(f"Escaped inline code and added lab.js in {page}")

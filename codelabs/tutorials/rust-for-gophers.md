@@ -34,6 +34,9 @@ Duration: 5
 - Rust 範例：`rustfmt`（`max_width = 100`）、`clippy -D warnings` 與 `rustc --test`，並對照 [Google Rust Style Guide](https://google.github.io/styleguide/rustguide.html)。
 
 Positive
+: Rust 範例下方有「執行」按鈕，不用安裝任何東西。按「編輯」可以改程式再執行，改壞了就按「還原」。程式會送到官方的 Rust Playground 編譯。
+
+Positive
 : 如果你還沒有 Rust 的基礎語法，可以先看姊妹課程「Rust 入門：從第一行就寫對」，這門課則專注在 Go 開發者最需要轉換的觀念。
 
 ## Cargo 與 go mod
@@ -220,6 +223,10 @@ fn main() {
 - `i64::from(small)`：不會失敗的放寬轉換，用 `From`。
 - `u8::try_from(300)`：可能失敗的轉換，回傳 `Result`，這裡會是 `Err`。
 
+拖動數字，看四種寫法在放不下的時候各給你什麼：
+
+[互動圖：放不下的時候，你想要哪一種結果？](https://tedmax100.github.io/rust-practice/diagrams/?part=cast)
+
 Negative
 : Rust 也有 as 轉型，行為與 Go 的強制轉型類似，會靜默截斷。風格指南與 clippy 都建議盡量用 From 與 TryFrom，只有真的需要位元層級的行為才用 as。
 
@@ -266,6 +273,10 @@ fn main() {
 }
 ```
 
+註解掉的那一行，就是下圖的 `consume(a)`。換成其他寫法，看 `a` 還能不能用：
+
+[互動圖：這一行之後，資料是誰的？](https://tedmax100.github.io/rust-practice/diagrams/?part=move)
+
 ### 借用：`&` 與 `&mut`
 
 不想交出所有權，就**借用**。`&T` 是唯讀借用，可以同時存在多個；`&mut T` 是獨佔的可變借用，同一時間只能有一個，而且不能與 `&T` 並存。
@@ -288,7 +299,11 @@ fn main() {
 
 這條規則在編譯期就防止資料競爭與迭代中修改集合，等於把 Go 的 `go test -race` 搬到編譯器。
 
-Go 的 `append` 有時搬到新記憶體、有時寫在原地，所以兩個 slice 還共不共用要看容量。Rust 怎麼避開這個問題，可以在 [&mut 互動圖解](https://tedmax100.github.io/rust-practice/mut-borrow/) 一步一步看。
+Go 的 `append` 有時搬到新記憶體、有時寫在原地，所以兩個 slice 還共不共用要看容量。一步一步執行看看：
+
+[互動圖：兩個入口，同一塊記憶體](https://tedmax100.github.io/rust-practice/mut-borrow/?part=why)
+
+Rust 直接不准這樣寫。規則的細節在 [&mut 互動圖解](https://tedmax100.github.io/rust-practice/mut-borrow/)。
 
 ### 沒有垃圾回收，所以不能回傳區域變數的參考
 
@@ -841,6 +856,10 @@ Duration: 15
 1. **沒有內建 runtime**：`async` 只是語法，要有執行 future 的 runtime 才會動。絕大多數專案使用 tokio。
 2. **future 是惰性的**：呼叫 `async fn` 只會得到一個 future，不 `.await` 也不 `spawn` 就什麼都不會發生。Go 的 `go f()` 一呼叫就開始跑。
 3. **編譯器檢查資料競爭**：丟進 `tokio::spawn` 的 future 必須是 `Send`，不安全的共享會在編譯期就被擋下。
+
+同樣三個工作，換一種寫法，花的時間和結果都不同：
+
+[互動圖：async 的時間花在哪裡](https://tedmax100.github.io/rust-practice/diagrams/?part=tasks)
 
 Negative
 : async Rust 的學習曲線比 goroutine 陡峭。如果你只是要同時做幾件事，先用上一章的 thread 與 mpsc 就夠了，真的需要大量輕量並發（網路服務）才引入 async。

@@ -18,6 +18,7 @@ Rust 實戰與進階教學系列，所有教學範例皆嚴格遵循 [Google Rus
 | 課程 | 說明 | 直達連結 |
 |---|---|---|
 | **Rust 入門：從第一行就寫對** | 對照 Google Rust Style Guide，養成良好慣用法。涵蓋變數、所有權、字串、struct/enum、模式匹配、錯誤處理、集合、trait、閉包與測試文件。 | [進入課程 ➔](https://tedmax100.github.io/rust-practice/rust-style-basics/) |
+| **Rust 互動圖解** | 十二張可以動手玩的圖，涵蓋所有權、字串、迭代器、閉包、async、泛型、Drop 與效能，也嵌在各課程的對應章節。 | [開啟互動頁 ➔](https://tedmax100.github.io/rust-practice/diagrams/) |
 | **&mut 互動圖解** | 為什麼編譯器說「不能同時借用」：調換程式順序、切開 slice、選擇借哪個欄位，看每個借用活多久，附 Go 對照。 | [開啟互動頁 ➔](https://tedmax100.github.io/rust-practice/mut-borrow/) |
 | **Go 開發者學 Rust：從 go mod 到 Cargo** | 給熟悉 Go 的開發者：用 go mod、interface、goroutine 視角切入 Rust，全範例附 Go 對照。 | [進入課程 ➔](https://tedmax100.github.io/rust-practice/rust-for-gophers/) |
 | **Go 開發者學 Rust 泛型：從 GC shape 到單態化** | 用 Go 泛型當對照：trait bound、記憶體佈局、字典與單態化的差別，以及何時用泛型、何時用 `dyn`。 | [進入課程 ➔](https://tedmax100.github.io/rust-practice/rust-generics-for-gophers/) |
@@ -41,6 +42,8 @@ Rust 實戰與進階教學系列，所有教學範例皆嚴格遵循 [Google Rus
 
 - **零違規保證**：每一段教學範例代碼均在 CI 中透過 `rustfmt`、`clippy-driver -D warnings` 與 `rustc --test` 自動測試。
 - **Google Codelabs 體驗**：使用 Google 官方 `claat` 工具建置步驟式教學網站，並套用 DevSite 現代化主題與程式碼複製擴充。
+- **直接在頁面上執行**：完整的 Rust 範例都能在瀏覽器裡編輯、執行、跑測試，由官方的 Rust Playground 編譯。
+- **互動圖經過驗證**：圖上的答案在建置時和真正的 `rustc`、`go` 比對。邊界檢查與泛型份數另外用 `node scripts/check_diagrams.mjs --codegen` 測量。
 - **供應鏈安全**：內建 `cargo audit`、`cargo deny` 與 `cargo machete`，自動防範有漏洞或未經授權的相依套件。
 - **跨平台建置與容器化**：支援 Linux（glibc / musl）、macOS（Apple Silicon）、Windows 跨平台二進位檔案產出，並附極簡 Scratch / Distroless Dockerfile。
 

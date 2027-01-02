@@ -1,0 +1,28 @@
+/* lab.js 的樣式：執行列、輸出與嵌入的互動圖。 */
+.lab-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px 12px; border-top: 1px solid #3c4043; font-family: 'Google Sans', Roboto, 'Noto Sans TC', sans-serif; }
+.lab-btn { min-height: 36px; padding: 6px 14px; border: 1px solid #8ab4f8; border-radius: 4px; background: transparent; color: #8ab4f8; font-family: inherit; font-size: 14px; font-weight: 500; line-height: 1.3; cursor: pointer; }
+.lab-btn:hover { background: #8ab4f826; }
+.lab-btn:disabled { opacity: .5; cursor: default; }
+.lab-btn.lab-main { background: #8ab4f8; color: #202124; }
+.lab-btn:focus-visible, .lab-link:focus-visible { outline: 3px solid #fdd663; outline-offset: 2px; }
+.codelab-code-wrapper .lab-link { margin-left: auto; padding: 8px 4px; color: #8ab4f8; font-size: 14px; }
+.lab-btn[hidden], .lab-out[hidden] { display: none; }
+.lab-editing { outline: none; caret-color: #fdd663; }
+.codelab-code-wrapper:has(.lab-editing) { box-shadow: 0 0 0 3px #fdd663; }
+.lab-out { padding: 12px 16px; border-top: 1px solid #3c4043; color: #e8eaed; font-family: Roboto, 'Noto Sans TC', sans-serif; font-size: 14px; line-height: 1.6; }
+.lab-out strong { color: #8ab4f8; }
+.lab-out.lab-ok strong { color: #81c995; }
+.lab-out.lab-bad strong { color: #f28b82; }
+.lab-out p { margin: 4px 0 0; }
+.lab-out pre { margin: 8px 0 0 !important; padding: 0 !important; max-height: 360px; overflow: auto; background: transparent !important; color: inherit !important; font: 13px/1.55 'Roboto Mono', ui-monospace, Menlo, Consolas, monospace; white-space: pre; }
+.lab-out summary { margin-top: 8px; cursor: pointer; }
+.theme-light .lab-bar, .theme-light .lab-out { border-top-color: #dadce0; }
+.theme-light .lab-btn { border-color: #1a73e8; color: #1a73e8; }
+.theme-light .lab-btn.lab-main { background: #1a73e8; color: #fff; }
+.codelab-code-wrapper.theme-light .lab-link, .theme-light .lab-out strong { color: #1a73e8; }
+.theme-light .lab-out { color: #202124; }
+.theme-light .lab-out.lab-ok strong { color: #137333; }
+.theme-light .lab-out.lab-bad strong { color: #c5221f; }
+.lab-figure { margin: 24px 0; border: 1px solid #dadce0; border-radius: 8px; overflow: hidden; }
+.lab-figure iframe { display: block; width: 100%; height: 480px; border: 0; }
+.lab-figure figcaption { padding: 10px 16px; border-top: 1px solid #dadce0; color: #5f6368; font-size: 14px; }

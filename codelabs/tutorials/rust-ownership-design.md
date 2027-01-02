@@ -31,7 +31,7 @@ Duration: 4
 
 ### 關於範例
 
-範例是依原專案的設計重寫的簡化版，只用標準函式庫，複製到 [Rust Playground](https://play.rust-lang.org/) 就能執行。標示「反例」的程式**故意無法編譯或有問題**，後面附的錯誤訊息是編譯器的實際輸出，只刪去無關的部分。
+範例是依原專案的設計重寫的簡化版，只用標準函式庫，按範例下方的「執行」或「跑測試」就能在頁面上看到結果，也可以按「編輯」改寫。程式會送到 [Rust Playground](https://play.rust-lang.org/) 編譯。標示「反例」的程式**故意無法編譯或有問題**，後面附的錯誤訊息是編譯器的實際輸出，只刪去無關的部分。
 
 Positive
 : 原始碼連結都固定在 commit cd82fa9。專案還在快速變動，最新版的行號與內容可能不同。
@@ -337,6 +337,10 @@ fn failure_removes_the_temp_file() {
 
 函式中間有四個 `?`，每一個都可能提早離開，但清理的程式碼只寫了一次。
 
+改變每個值的結局，看釋放的順序：
+
+[互動圖：後宣告的，先釋放](https://tedmax100.github.io/rust-practice/diagrams/?part=drop)
+
 Negative
 : `let _ = table.appender();` 會立刻釋放那個值，`let _guard = ...` 才會留到作用域結束。鎖和這類 guard 都要取名字，不能只寫底線。
 
@@ -350,7 +354,7 @@ Drop 也有做不到的事：不能回傳錯誤，而且 `std::process::exit` �
 
 ### 動手試
 
-把第一個範例的 `commit(mut self)` 改成 `commit(&mut self)`，在 `commit()` 後面再呼叫一次 `append`。程式會通過編譯，而最後那筆資料會被丟掉。這就是 `self` 幫你擋下的 bug。
+按第一個範例的「編輯」，把 `commit(mut self)` 改成 `commit(&mut self)`，在 `commit()` 後面再呼叫一次 `append`。程式會通過編譯，而最後那筆資料會被丟掉。這就是 `self` 幫你擋下的 bug。
 
 ## 生命週期：零拷貝解析
 Duration: 14
@@ -446,6 +450,10 @@ fn rejects_truncated_input() {
     assert_eq!(read_all(&[5, b'x']), Err("內容被截斷"));
 }
 ```
+
+一步一步讀，看 `buf` 怎麼往前移，而讀出來的片段仍然指向原始資料：
+
+[互動圖：只記位置，不複製內容](https://tedmax100.github.io/rust-practice/diagrams/?part=frames)
 
 `&mut &'a [u8]` 有兩層，從裡面往外讀：
 

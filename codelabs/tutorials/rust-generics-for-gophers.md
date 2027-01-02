@@ -44,6 +44,9 @@ Rust 的部分還不熟，先看姊妹課程「Go 開發者學 Rust：從 go mod
 
 標示「反例」的程式**故意無法編譯**，後面附的是編譯器的實際輸出，只刪去無關的部分。大小與組合語言是在 x86-64 Linux 上，用 Go 1.27.5 和 rustc 1.100.1 量測的。
 
+Positive
+: Rust 範例下方有「執行」按鈕，不用安裝任何東西。按「編輯」可以改程式再執行，改壞了就按「還原」。程式會送到官方的 Rust Playground 編譯。
+
 ## 從 any 到型別參數
 Duration: 8
 
@@ -627,6 +630,10 @@ t main::total_dyn
 ```
 
 `Dog` 和 `Cat` 各有一份 `total`，沒有字典。等於編譯器替你手寫了 `total_dog` 和 `total_cat`，這就叫**單態化**（monomorphization）。
+
+點選不同的型別，比較兩個語言各產生幾份：
+
+[互動圖：同一個泛型函式，編譯成幾份？](https://tedmax100.github.io/rust-practice/diagrams/?part=mono)
 
 再數一數每一份裡面有幾個 `call` 指令：
 

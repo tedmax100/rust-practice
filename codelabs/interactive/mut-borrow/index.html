@@ -81,6 +81,9 @@ header svg text{fill:#fff}#hero-say{min-height:5.25em}
 .six a:hover{border-color:var(--ink)}.six h3{background:var(--field);color:#fff;padding:12px 16px;font-size:21px}
 .six p{padding:12px 16px;background:var(--grey);font-weight:600;font-size:15.5px}
 .six svg{padding:10px 12px;align-self:center}
+/* 嵌入教學時，只顯示 ?part= 指定的元件 */
+[hidden]{display:none!important}.embed section{padding:18px 16px;border:0;gap:18px}.embed h2{font-size:22px}.embed section>p{margin-top:-8px}
+@media(min-width:640px){.embed .two:not(.wide){grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px}}.embed .wide{grid-template-columns:minmax(0,1fr)}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -110,7 +113,7 @@ header svg text{fill:#fff}#hero-say{min-height:5.25em}
   <a href="#why">為什麼要管</a><a href="#overlap">不能重疊</a><a href="#phase">先讀再寫</a><a href="#scope">何時結束</a><a href="#split">切成兩塊</a><a href="#field">只借欄位</a><a href="#card">一張圖帶走</a>
 </div></nav>
 
-<section id="why">
+<section id="why" data-part="why">
   <h2>兩個入口，同一塊記憶體，結果看運氣</h2>
   <p><span>先看你熟悉的 Go。<code>view</code> 和 <code>data</code> 一開始共用同一塊記憶體。<code>append</code> 之後還共用嗎？答案藏在容量裡，程式碼上看不出來。</span></p>
   <div class="two">
@@ -133,7 +136,7 @@ header svg text{fill:#fff}#hero-say{min-height:5.25em}
   </table></div>
 </section>
 
-<section id="overlap">
+<section id="overlap" data-part="overlap">
   <h2>規則只有一條：有人要寫，就不能重疊</h2>
   <p><span>程式旁邊的長條，是每個借用<b>從建立到最後一次使用</b>的範圍。藍框是 <code>&amp;</code>，黃色是 <code>&amp;mut</code>。用箭頭調換順序，讓這段程式編譯得過。</span></p>
   <div class="two wide">
@@ -151,7 +154,7 @@ header svg text{fill:#fff}#hero-say{min-height:5.25em}
   </div>
 </section>
 
-<section id="phase">
+<section id="phase" data-part="phase">
   <h2>先讀完，再動手改</h2>
   <p><span>想做的事：如果有大於 5 的數字，就在最後加一個 0。一邊走訪一邊 <code>push</code> 會撞在一起，拆成兩個階段就沒事。</span></p>
   <div class="two">
@@ -165,7 +168,7 @@ header svg text{fill:#fff}#hero-say{min-height:5.25em}
   </div>
 </section>
 
-<section id="scope">
+<section id="scope" data-part="scope">
   <h2>最後一次使用，就是歸還的時候</h2>
   <p><span>很多文章會教你用大括號把 <code>&amp;mut</code> 包起來。大多數時候不需要：編譯器看的是最後一次使用，不是大括號。</span></p>
   <div class="two wide">
@@ -179,7 +182,7 @@ header svg text{fill:#fff}#hero-say{min-height:5.25em}
   </div>
 </section>
 
-<section id="split">
+<section id="split" data-part="split">
   <h2>要同時改兩塊，先證明它們不重疊</h2>
   <p><span>Rust 可以同時改兩塊資料，只是要你說清楚。<code>split_at_mut</code> 從一個位置切開，左右各給一把鑰匙。拖動切點，再點格子改值。</span></p>
   <div class="two">
@@ -199,7 +202,7 @@ header svg text{fill:#fff}#hero-say{min-height:5.25em}
 <section id="field">
   <h2>只借真正要改的那一個欄位</h2>
   <p><span>編譯器分得清楚 <code>stats.rx</code> 和 <code>stats.tx</code> 是兩個不同的欄位。換換看 a 和 b 借的東西，哪些可以並存？</span></p>
-  <div class="two">
+  <div class="two" data-part="field">
     <div class="stack">
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px"><div><label for="field-a">a 借用</label><select id="field-a"></select></div><div><label for="field-b">b 借用</label><select id="field-b"></select></div></div>
       <svg id="field-map" viewBox="0 0 520 220" role="img" aria-label="a 和 b 各自借走 stats 的哪一部分"></svg>
@@ -273,5 +276,17 @@ header svg text{fill:#fff}#hero-say{min-height:5.25em}
 
 <script src="borrow.js"></script>
 <script src="app.js"></script>
+<script>
+{
+  const part = new URLSearchParams(location.search).get('part');
+  const target = part && document.querySelector(`[data-part="${CSS.escape(part)}"]`);
+  if (target) {
+    const section = target.closest('section');
+    document.body.classList.add('embed');
+    for (const block of document.querySelectorAll('body>section,body>header,body>nav,body>footer')) block.hidden = block !== section;
+    if (target !== section) for (const block of section.children) block.hidden = !/^(H2|P)$/.test(block.tagName) && block !== target;
+  }
+}
+</script>
 </body>
 </html>
