@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>作用域互動圖解</title>
+<meta name="claude:search" content="用 Go 的角度學 Rust 作用域的互動圖解，繁體中文。讀者可以切換 Go 與 Rust，走出大括號看名字、資源與參考的變化，比較 defer 與 Drop 的關閉時機、遮蔽與修改的差別，並替函式加上 pub 看誰能呼叫。白底配群青色與黃色。也可稱為 Rust scope、shadowing、Drop、生命週期視覺化教學。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Noto+Sans+TC:wght@400;700&family=Noto+Serif+TC:wght@600&family=Spectral:wght@500&display=swap">
+<style>
+:root{color-scheme:light dark;
+  --bg:light-dark(#fff,#0d0e18);--ink:light-dark(#14110f,#eceaf2);--soft:light-dark(#5a5b66,#a5a6b8);
+  --blue:light-dark(#1d2bd8,#95a0ff);--field:#1d2bd8;--grey:light-dark(#eceef3,#1a1c2b);--line:light-dark(#cfd2dc,#34374c);
+  --red:light-dark(#d1290f,#ff7a61);--on:light-dark(#fff,#0d0e18);--key:#ffc21a;--onkey:#14110f;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+html{scroll-padding-top:64px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.75 Inter,"Noto Sans TC",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Spectral,"Noto Serif TC",Georgia,serif;font-weight:500;line-height:1.25;margin:0;text-wrap:balance;word-break:keep-all;overflow-wrap:anywhere}
+h1{font-size:clamp(34px,5vw,52px);line-height:1.12}h2{font-size:clamp(28px,3.6vw,40px)}h3{font-size:21px}
+p{margin:0;max-width:62ch}a{color:var(--blue)}
+section,header,footer{padding:clamp(40px,5vw,72px) max(5vw,16px)}
+section>*,header>*,footer>*{width:100%;max-width:1180px;margin-inline:auto}
+section{display:grid;gap:26px;border-top:1px solid var(--line)}
+section>p{margin-block:-12px 0;max-width:1180px}section>p>span{display:block;max-width:62ch}
+nav{position:sticky;top:0;z-index:2;padding-inline:max(5vw,16px);background:var(--bg);border-bottom:1px solid var(--line)}
+nav div{display:flex;gap:4px;overflow-x:auto;max-width:1180px;margin:auto}
+nav a{flex:none;padding:12px 16px 12px 0;color:var(--ink);text-decoration:none;font-size:15px}nav a:hover{color:var(--blue);text-decoration:underline}
+.two{display:grid;gap:clamp(20px,3vw,44px);grid-template-columns:minmax(0,1fr)}
+@media(min-width:820px){.two{grid-template-columns:minmax(0,6fr) minmax(0,5fr)}}
+.stack{display:grid;gap:14px;align-content:start}.row{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center}
+svg{display:block;width:100%;height:auto}svg text{font-family:Inter,"Noto Sans TC",sans-serif;fill:var(--ink)}svg text.m{font-family:var(--mono)}
+label{display:block;font-size:15px;font-weight:600}input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--blue)}
+.check{display:flex;gap:10px;align-items:center;min-height:44px;font:600 15px/1.3 var(--mono)}input[type=checkbox]{width:22px;height:22px;margin:0;accent-color:var(--blue)}
+button{font:600 15px/1.2 Inter,"Noto Sans TC",sans-serif;min-height:44px;padding:8px 14px;border:1px solid var(--blue);border-radius:4px;background:var(--bg);color:var(--blue);cursor:pointer}
+button:hover{background:var(--grey)}button[aria-pressed=true],button.main{background:var(--blue);color:var(--on)}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+code{font-family:var(--mono);font-size:.9em;overflow-wrap:anywhere}
+pre{margin:0;padding:14px 16px;overflow-x:auto;background:var(--grey);border-radius:4px;line-height:1.7;tab-size:4}pre code{overflow-wrap:normal;font-size:13.5px}
+pre span{display:inline-block;min-width:100%}pre .wrong{background:var(--red);color:var(--on)}pre .now{background:var(--key);color:var(--onkey)}
+.verdict{display:grid;gap:4px;padding-left:14px;border-left:4px solid var(--blue)}.verdict.no{border-color:var(--red)}
+.verdict strong{font:500 22px/1.3 Spectral,"Noto Serif TC",serif;color:var(--blue)}.verdict.no strong{color:var(--red)}
+.bad{color:var(--red)}b.n{font:500 30px/1.1 Spectral,serif;color:var(--blue)}b.n.bad{color:var(--red)}
+table{border-collapse:collapse;width:100%}td,th{text-align:left;vertical-align:top;padding:10px 12px 10px 0;border-bottom:1px solid var(--line);font-size:15px}.scroll{overflow-x:auto}
+/* 首屏 */
+header{background:var(--field);color:#fff}header .two{align-items:center;grid-template-columns:minmax(0,1fr)}header p{font-size:18px}
+@media(min-width:820px){header .two{grid-template-columns:minmax(0,5fr) minmax(0,6fr)}}
+header button{background:transparent;color:#fff;border-color:#fff}header button:hover{background:#fff;color:#1d2bd8}
+header button[aria-pressed=true]{background:#fff;color:#1d2bd8}header button.main{background:var(--key);border-color:var(--key);color:var(--onkey)}
+header :focus-visible{outline-color:#fff}header svg text{fill:#fff}#hero-say{min-height:5.25em}
+/* 程式旁邊的長條 */
+.lanes{display:grid;grid-template-columns:auto minmax(0,1fr);background:var(--grey);border-radius:4px;padding-block:8px;--h:34px}
+.gutter{display:grid;grid-auto-columns:max-content;column-gap:10px;padding:0 12px;border-right:1px solid var(--line)}
+.gutter span{font:600 12.5px/1 var(--mono);display:flex;align-items:center;justify-content:center;white-space:nowrap}
+.gutter i{justify-self:center;width:16px;border:2px solid var(--ink);background:var(--key);border-block-width:0}
+.gutter i.first{border-top-width:2px;border-radius:7px 7px 0 0;margin-top:7px}.gutter i.last{border-bottom-width:2px;border-radius:0 0 7px 7px;margin-bottom:7px}.gutter i.first.last{border-radius:7px}
+.gutter i.hidden{background:var(--bg);border-style:dashed;border-color:var(--soft)}.gutter i.borrow{background:var(--bg);border-color:var(--blue)}
+.gutter i.bad{background:var(--red);border-color:var(--red)}.gutter i.kept{background:repeating-linear-gradient(135deg,var(--key) 0 5px,var(--bg) 5px 10px)}
+.src{overflow-x:auto;display:grid;grid-auto-rows:var(--h);align-content:start}
+.src div{display:flex;align-items:center;gap:10px;padding-inline:12px;min-width:max-content;white-space:pre;tab-size:4;font:14px/1 var(--mono)}
+.src .head{font:600 12.5px/1 Inter,"Noto Sans TC",sans-serif;color:var(--soft)}.src .wrong{background:var(--red);color:var(--on)}.src b{font-weight:400;color:var(--soft);min-width:1ch}.src .wrong b{color:inherit}
+@media(max-width:619px){.gutter{padding:0 8px}.src div{font-size:13px;padding-inline:8px;tab-size:2}}
+.keys{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;color:var(--soft)}.keys span{display:flex;gap:8px;align-items:center}.keys i{width:16px;height:16px;border:2px solid var(--ink);border-radius:4px;background:var(--key)}
+.keys i.hidden{background:var(--bg);border:2px dashed var(--soft)}.keys i.borrow{background:var(--bg);border-color:var(--blue)}.keys i.bad{background:var(--red);border-color:var(--red)}.keys i.kept{background:repeating-linear-gradient(135deg,var(--key) 0 5px,var(--bg) 5px 10px)}
+/* 模組 */
+.mod{border:2px solid var(--line);border-radius:6px;padding:12px 14px;display:grid;gap:10px;background:var(--bg)}.mod.here{border-color:var(--ink);box-shadow:inset 0 0 0 2px var(--key)}
+.mod>b{font:600 15px/1.3 var(--mono);display:flex;flex-wrap:wrap;gap:4px 12px;justify-content:space-between}.mod>b em{font:600 13.5px/1.4 Inter,"Noto Sans TC",sans-serif;background:var(--key);color:var(--onkey);padding:1px 8px;border-radius:3px}
+.mod button{display:flex;justify-content:space-between;gap:10px;align-items:center;text-align:left;font:600 14.5px/1.3 var(--mono);color:var(--ink);border-color:var(--line);background:var(--grey)}
+.mod button[aria-pressed=true]{background:var(--grey);color:var(--ink);border-color:var(--ink);outline:2px solid var(--ink)}.mod button u{text-decoration:none;font:600 14px/1.3 Inter,"Noto Sans TC",sans-serif;color:var(--blue);white-space:nowrap}.mod button u.bad{color:var(--red)}
+/* 總覽 */
+.four{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr))}
+.four a{display:grid;grid-template-rows:auto 1fr auto;color:var(--ink);text-decoration:none;border:2px solid var(--field);border-radius:6px;overflow:hidden;background:var(--bg)}.four a:hover{border-color:var(--ink)}
+.four h3{background:var(--field);color:#fff;padding:12px 16px}.four p{padding:12px 16px;background:var(--grey);font-weight:600;font-size:15px}.four svg{padding:10px 12px;align-self:center}
+/* 嵌入教學時，只顯示 ?part= 指定的圖 */
+.embed section{padding:18px 16px;border:0;gap:18px}.embed h2{font-size:22px}.embed section>p{margin-top:-8px}.embed .two{grid-template-columns:minmax(0,1fr);gap:18px}
+@media(min-width:640px){.embed #visible .two{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <marker id="tip" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="4.5" markerHeight="4.5" orient="auto-start-reverse"><path d="M0 0l10 5-10 5z" fill="context-stroke"/></marker>
+  <symbol id="plug" viewBox="0 0 64 40"><path d="M2 20h16M18 8v24h12a12 12 0 0 0 0-24ZM42 14h12M42 26h12" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+</svg>
+
+<header>
+  <div class="two">
+    <div class="stack">
+      <h1>走到 <code style="font-size:.85em">}</code> 的時候，Rust 多做了兩件事</h1>
+      <p>在 Go 裡，大括號只決定<b>名字看不看得到</b>。Rust 還會<b>釋放資料</b>，並且不准外面再用指向它的參考。</p>
+      <div class="row" id="hero-lang" role="group" aria-label="語言"></div>
+      <div class="row"><button id="hero-step" class="main"></button></div>
+      <p id="hero-say" aria-live="polite">&nbsp;</p>
+    </div>
+    <svg id="hero" viewBox="0 0 560 380" role="img" aria-label="大括號裡的名字、連線與參考"></svg>
+  </div>
+</header>
+
+<nav aria-label="章節"><div><a href="#names">名字</a><a href="#closing">資源</a><a href="#escaping">參考</a><a href="#visible">pub</a><a href="#card">一張圖帶走</a></div></nav>
+
+<section id="names" data-part="names">
+  <h2>名字：多寫一個 <code>let</code>，就是另一個變數</h2>
+  <p><span>Go 的 <code>:=</code> 和 <code>=</code> 差一個冒號，Rust 差一個 <code>let</code>。切換看看，哪一種才會改到外層？</span></p>
+  <div class="two">
+    <div class="stack">
+      <div class="row" id="names-lang" role="group" aria-label="語言"></div>
+      <div class="row" id="names-where" role="group" aria-label="位置"></div>
+      <div class="row" id="names-op" role="group" aria-label="寫法"></div>
+      <div id="names-lanes"></div>
+      <div class="keys"><span><i></i>這一行用的是它</span><span><i class="hidden"></i>還活著，但被蓋住</span></div>
+    </div>
+    <div class="stack"><div id="names-verdict" aria-live="polite"></div><p id="names-say"></p></div>
+  </div>
+</section>
+
+<section id="closing" data-part="closing">
+  <h2>資源：<code>defer</code> 等函式結束，Rust 等大括號結束</h2>
+  <p><span>在迴圈裡開連線，是 Go 常見的陷阱。增加圈數，看同時開著幾個。</span></p>
+  <div class="two">
+    <div class="stack">
+      <div class="row" id="closing-style" role="group" aria-label="寫法"></div>
+      <pre><code id="closing-code"></code></pre>
+      <div><label for="closing-count">跑 <span id="closing-n"></span> 圈</label><input id="closing-count" type="range" min="1" max="6" value="3"></div>
+    </div>
+    <div class="stack"><svg id="closing-map" viewBox="0 0 520 300" role="img" aria-label="每個連線從打開到關閉的時間"></svg><p id="closing-peak" aria-live="polite"></p><p id="closing-say"></p></div>
+  </div>
+</section>
+
+<section id="escaping" data-part="escaping">
+  <h2>參考：不能活得比資料久</h2>
+  <p><span>把裡面的 <code>value</code> 帶到大括號外面用。Go 怎麼寫都可以，Rust 要選對方法。</span></p>
+  <div class="two">
+    <div class="stack">
+      <div class="row" id="escaping-lang" role="group" aria-label="語言"></div>
+      <div class="row" id="escaping-way" role="group" aria-label="怎麼帶出來"></div>
+      <div class="row" id="escaping-where" role="group" aria-label="在哪裡使用"></div>
+      <div id="escaping-lanes"></div>
+      <div class="keys"><span><i></i>擁有資料</span><span><i class="borrow"></i>只是借用</span><span><i class="kept"></i>靠 GC 留著</span><span><i class="bad"></i>資料已經不在</span></div>
+    </div>
+    <div class="stack"><div id="escaping-verdict" aria-live="polite"></div><p id="escaping-say"></p></div>
+  </div>
+</section>
+
+<section id="visible" data-part="visible">
+  <h2><code>pub</code>：誰看得到這個函式？</h2>
+  <p><span>Go 看開頭大小寫，界線是 package。Rust 看有沒有 <code>pub</code>，界線是模組，而且模組裡還能再放模組。</span></p>
+  <div class="two">
+    <div class="stack">
+      <div class="row" id="visible-from" role="group" aria-label="從哪裡呼叫"></div>
+      <div id="visible-map"></div>
+    </div>
+    <div class="stack">
+      <div><b style="font-size:15px">加上 pub</b><div class="row" id="visible-pub" style="gap:0 22px"></div></div>
+      <pre><code id="visible-code"></code></pre>
+      <div id="visible-verdict" aria-live="polite"></div>
+      <p id="visible-say"></p>
+    </div>
+  </div>
+</section>
+
+<section id="card">
+  <h2>一張圖帶走</h2>
+  <p><span>點任何一格，回到那一段。</span></p>
+  <div class="four">
+    <a href="#names"><h3>名字的界線</h3><svg viewBox="0 0 260 170" role="img" aria-label="內層的 let 是另一個變數"><rect x="6" y="8" width="248" height="154" rx="6" fill="none" stroke="var(--ink)" stroke-width="2.5"/><text class="m" x="22" y="40" font-size="16">let total = 5;</text><rect x="40" y="58" width="198" height="50" rx="5" fill="#ffc21a" stroke="var(--ink)" stroke-width="2.5"/><text class="m" x="54" y="89" font-size="16" style="fill:#14110f">let total = 15;</text><text class="m" x="22" y="142" font-size="16">total 還是 5</text></svg><p>內層多寫 let，改不到外層</p></a>
+    <a href="#closing"><h3>資源的界線</h3><svg viewBox="0 0 260 170" role="img" aria-label="Rust 每一圈都關閉連線，Go 的 defer 累積到最後"><text x="10" y="26" font-size="16">Go defer</text><g fill="#ffc21a" stroke="var(--ink)" stroke-width="2.5"><rect x="10" y="36" width="236" height="14" rx="7"/><rect x="50" y="56" width="176" height="14" rx="7"/></g><text x="10" y="106" font-size="16">Rust Drop</text><g fill="#ffc21a" stroke="var(--ink)" stroke-width="2.5"><rect x="10" y="116" width="60" height="14" rx="7"/><rect x="84" y="136" width="60" height="14" rx="7"/></g></svg><p>每一圈結束就關閉，不會累積</p></a>
+    <a href="#escaping"><h3>參考的界線</h3><svg viewBox="0 0 260 170" role="img" aria-label="參考指向已經釋放的資料"><rect x="92" y="8" width="160" height="96" rx="6" fill="none" stroke="var(--ink)" stroke-width="2.5" stroke-dasharray="7 6"/><rect x="118" y="34" width="110" height="44" rx="5" fill="#ffc21a" stroke="var(--ink)" stroke-width="2.5"/><text class="m" x="173" y="62" font-size="16" text-anchor="middle" style="fill:#14110f">value</text><text class="m" x="26" y="150" font-size="18">r</text><path d="M44 144L112 84" stroke="var(--red)" stroke-width="4" marker-end="url(#tip)"/><path d="M62 98l24 24m0-24l-24 24" stroke="var(--red)" stroke-width="5" stroke-linecap="round"/><text x="120" y="150" font-size="16">r = value 才行</text></svg><p>帶不走參考，就把資料整個帶走</p></a>
+    <a href="#visible"><h3>公開的界線</h3><svg viewBox="0 0 260 170" role="img" aria-label="沒有 pub 的函式，外面的模組看不到"><rect x="96" y="8" width="156" height="154" rx="6" fill="none" stroke="var(--ink)" stroke-width="2.5"/><text class="m" x="112" y="36" font-size="15">mod shop</text><rect x="110" y="50" width="128" height="40" rx="4" fill="#ffc21a" stroke="var(--ink)" stroke-width="2"/><text class="m" x="174" y="75" font-size="15" text-anchor="middle" style="fill:#14110f">pub fn price</text><rect x="110" y="104" width="128" height="40" rx="4" fill="var(--grey)" stroke="var(--ink)" stroke-width="2"/><text class="m" x="174" y="129" font-size="15" text-anchor="middle">fn discount</text><text class="m" x="6" y="75" font-size="15">main</text><path d="M48 70h54" stroke="var(--blue)" stroke-width="4" marker-end="url(#tip)"/><path d="M48 86L88 118" stroke="var(--red)" stroke-width="4"/><path d="M78 108l20 20m0-20l-20 20" stroke="var(--red)" stroke-width="5" stroke-linecap="round"/></svg><p>沒寫 pub，模組外面就看不到</p></a>
+  </div>
+  <div class="scroll"><table>
+    <tr><th>在 Go 習慣這樣</th><th>在 Rust 換成這樣</th></tr>
+    <tr><td><code>x, err := f()</code> 在內層蓋住外層</td><td>想改外層就不要寫 <code>let</code>，外層宣告成 <code>let mut</code></td></tr>
+    <tr><td>取新名字：<code>portStr</code>、<code>port</code></td><td>用同一個名字：<code>let port: u16 = port.parse()…</code></td></tr>
+    <tr><td><code>defer conn.Close()</code></td><td>不用寫。要提早關，就用大括號或 <code>drop(conn)</code></td></tr>
+    <tr><td><code>return &amp;value</code></td><td><code>return value</code>，把資料整個交出去</td></tr>
+    <tr><td>大寫開頭</td><td><code>pub</code></td></tr>
+  </table></div>
+  <h3>看到這些訊息，先想這件事</h3>
+  <div class="scroll"><table>
+    <tr><th>訊息</th><th>意思</th></tr>
+    <tr><td>E0425 <code>cannot find value</code></td><td>名字已經離開大括號了</td></tr>
+    <tr><td>E0597 <code>does not live long enough</code></td><td>參考活得比資料久</td></tr>
+    <tr><td>E0603 <code>is private</code></td><td>少了 <code>pub</code>，或外層模組沒有公開</td></tr>
+    <tr><td>警告 <code>unused variable</code></td><td>可能不小心多寫了 <code>let</code>，建立了沒人用的新變數</td></tr>
+  </table></div>
+</section>
+
+<footer style="border-top:1px solid var(--line)"><p>每次建置網站時，會拿頁面上的程式和真正的 <code>rustc</code>、<code>go</code> 比對。</p>
+<p>接著讀：<a href="https://tedmax100.github.io/rust-practice/rust-for-gophers/">Go 開發者學 Rust</a>、<a href="https://tedmax100.github.io/rust-practice/mut-borrow/">&amp;mut 互動圖解</a></p></footer>
+
+<script src="model.js"></script>
+<script src="app.js"></script>
+<script>
+{
+  const part = new URLSearchParams(location.search).get('part');
+  if (part && document.querySelector(`section[data-part="${CSS.escape(part)}"]`)) {
+    document.body.classList.add('embed');
+    for (const block of document.querySelectorAll('body>section,body>header,body>nav,body>footer')) block.hidden = block.dataset.part !== part;
+  }
+}
+</script>
+</body>
+</html>

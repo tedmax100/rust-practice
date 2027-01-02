@@ -375,6 +375,10 @@ fn main() {
 
 第二個 `let` 宣告的是**新的變數**，只是名字相同，所以可以換型別。`mut` 只能改值，不能換型別。
 
+在內層大括號裡遮蔽時，離開大括號後，外層的變數會原封不動地回來。想修改外層，就不要寫 `let`：
+
+[互動圖：新的變數，還是改原本的？](https://tedmax100.github.io/rust-practice/scope/?part=names)
+
 ### 常用型別
 
 | 型別 | 說明 |
@@ -466,6 +470,12 @@ Duration: 20
 選不同的寫法，看資料最後是誰的：
 
 [互動圖：這一行之後，資料是誰的？](https://tedmax100.github.io/rust-practice/diagrams/?part=move)
+
+### 參考不能活得比資料久
+
+第三條規則還有一個結果：大括號結束後，裡面的資料已經釋放，外面就不能再用指向它的參考。要把資料帶出去，就整個搬走：
+
+[互動圖：參考不能活得比資料久](https://tedmax100.github.io/rust-practice/scope/?part=escaping)
 
 ### 借用：不拿走所有權
 
@@ -1416,6 +1426,10 @@ error[E0616]: field `balance` of struct `Account` is private
 | `pub(crate)` | 整個 crate，但不對外公開 |
 | `pub` | 所有人，前提是外層模組也看得到 |
 
+模組裡還可以再放模組。加上 `pub`，看誰能呼叫：
+
+[互動圖：誰看得到這個函式？](https://tedmax100.github.io/rust-practice/scope/?part=visible)
+
 程式變大時，把 `mod account { ... }` 的內容搬到 `src/account.rs`，原處只留 `mod account;`，其他程式碼不用改。
 
 ### 完整範例
@@ -1481,8 +1495,10 @@ Duration: 5
 |------|------|--------|
 | E0502 | 有人在看，你卻要改 | 先用完舊的借用再修改；刪元素用 `retain` |
 | E0499 | 兩個人同時要改 | 用 `split_at_mut` 切開，或只借需要的欄位 |
+| E0597 | 參考活得比資料久 | 把資料整個搬出去，或把它宣告在外層 |
 | E0382 | 東西已經被拿走 | 改成借用 `&`，或確認真的需要兩份才 `clone()` |
 | E0004 | `match` 漏了情況 | 補上那一種，不要急著寫 `_` |
+| E0603 | 函式或模組沒有公開 | 加上 `pub`，並確認外層模組也公開 |
 | E0616 | 欄位是私有的 | 用它提供的方法 |
 
 執行 `rustc --explain E0502` 可以看到完整說明。

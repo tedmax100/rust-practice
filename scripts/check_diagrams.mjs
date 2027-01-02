@@ -3,46 +3,14 @@
 // 用法：node scripts/check_diagrams.mjs [--codegen]
 //   --codegen 另外比對組合語言與符號表。這些是編譯器的實作細節，換版本就可能不同，所以 CI 不檢查。
 import assert from 'node:assert/strict';
-import { execFile } from 'node:child_process';
-import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { promisify } from 'node:util';
+import { product, rejects, run, runChecks, rust, temp } from './toolchain.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 await import(join(ROOT, 'codelabs/interactive/diagrams/model.js'));
-const D = globalThis.Diagrams, run = promisify(execFile);
-const work = mkdtempSync(join(tmpdir(), 'diagrams-'));
-const q = JSON.stringify;
-
-/** 編譯並執行，回傳每一行輸出。 */
-async function rust(name, source) {
-  const file = join(work, `${name}.rs`), binary = join(work, name);
-  writeFileSync(file, source);
-  await run('rustc', ['--edition', '2024', '-A', 'warnings', '-o', binary, file]);
-  return (await run(binary, { maxBuffer: 1 << 26 })).stdout.replace(/\n$/, '').split('\n');
-}
-/** 每支程式包成一個 mod，一次編譯。回傳每支程式的錯誤。 */
-async function rejects(name, programs) {
-  const file = join(work, `${name}.rs`), starts = [];
-  let source = 'fn main() {}\n';
-  programs.forEach((program, i) => {
-    starts.push(source.split('\n').length);
-    source += `mod p${i} {\n${program}}\n`;
-  });
-  writeFileSync(file, source);
-  const { stderr } = await run('rustc', ['--edition', '2024', '--error-format=json', '-A', 'warnings', '-o', join(work, name), file])
-    .catch(error => error);
-  const found = programs.map(() => []);
-  for (const { level, code, message, spans } of stderr.split('\n').filter(Boolean).map(text => JSON.parse(text))) {
-    if (level !== 'error' || !code) continue;
-    const at = spans.find(span => span.is_primary).line_start;
-    found[starts.findLastIndex(start => start <= at)].push({ code: code.code, message });
-  }
-  return found;
-}
-const product = (...lists) => lists.reduce((rows, list) => rows.flatMap(row => list.map(item => [...row, item])), [[]]);
+const D = globalThis.Diagrams, q = JSON.stringify;
 
 const checks = {
   async 所有權與閉包() {
@@ -52,7 +20,7 @@ const checks = {
     ];
     const actual = await rejects('borrow', cases.map(({ program }) => program));
     cases.forEach(({ program, error }, i) =>
-      assert.deepEqual(actual[i], error ? [{ code: error.code, message: error.message }] : [], program));
+      assert.deepEqual(actual[i].map(({ code, message }) => ({ code, message })), error ? [{ code: error.code, message: error.message }] : [], program));
     const good = cases.filter(({ out }) => out);
     const body = good.map(({ program }, i) => `mod p${i} {\n${program.replace('fn main', 'pub fn main')}}\n`).join('');
     const lines = await rust('owned', `${body}fn main() {\n${good.map((_, i) => `p${i}::main();`).join('\n')}\n}`);
@@ -105,7 +73,7 @@ const checks = {
     const [lines, go] = await Promise.all([
       rust('cast', `fn main() {${cases.map(([v, t]) => `println!("{} {:?} {}", ${v}_i32 as ${t}, ${t}::try_from(${v}_i32).ok(), (${v}_i32).clamp(${t}::MIN as i32, ${t}::MAX as i32));`).join('\n')}}`),
       (async () => {
-        const names = { u8: 'uint8', i8: 'int8', u16: 'uint16', i16: 'int16' }, file = join(work, 'cast.go');
+        const names = { u8: 'uint8', i8: 'int8', u16: 'uint16', i16: 'int16' }, file = temp('cast.go');
         writeFileSync(file, `package main\nimport "fmt"\nfunc main() { for _, v := range []int32{${values}} { fmt.Println(${Object.keys(D.INTS).map(t => `${names[t]}(v)`)}) } }`);
         return (await run('go', ['run', file])).stdout.trim().split(/\s+/);
       })(),
@@ -180,10 +148,10 @@ const checks = {
 
 if (process.argv.includes('--codegen')) {
   checks.組合語言 = async () => {
-    const file = join(work, 'asm.rs');
+    const file = temp('asm.rs');
     writeFileSync(file, `#![crate_type = "lib"]\n${D.CHECKS.map((item, i) => `#[unsafe(no_mangle)]\n${D.checkSource(item, `check_${i}`)}`).join('\n')}`);
-    await run('rustc', ['--edition', '2024', '-C', 'opt-level=3', '--emit', 'asm', '-o', join(work, 'asm.s'), file]);
-    const asm = readFileSync(join(work, 'asm.s'), 'utf8');
+    await run('rustc', ['--edition', '2024', '-C', 'opt-level=3', '--emit', 'asm', '-o', temp('asm.s'), file]);
+    const asm = readFileSync(temp('asm.s'), 'utf8');
     D.CHECKS.forEach(({ name, bounds, asserts, simd }, i) => {
       const body = asm.match(new RegExp(`^check_${i}:\\n([\\s\\S]*?)\\n\\.Lfunc_end`, 'm'))?.[1]
         ?? asm.match(new RegExp(`^check_${asm.match(new RegExp(`check_${i}\\s*=\\s*check_(\\d)`))?.[1]}:\\n([\\s\\S]*?)\\n\\.Lfunc_end`, 'm'))[1];
@@ -195,7 +163,7 @@ if (process.argv.includes('--codegen')) {
   };
   checks.單態化 = async () => {
     const all = D.GENERIC.map(({ rust: name }) => name), { shapes } = D.instances(all);
-    const file = join(work, 'mono.rs'), go = join(work, 'mono.go');
+    const file = temp('mono.rs'), go = temp('mono.go');
     writeFileSync(file, `use std::hint::black_box; trait Size { fn size(&self) -> i64; }
       struct Celsius(f64); struct Dog(i64); struct Cat(i64);
       impl Size for i32 { fn size(&self) -> i64 { *self as i64 } } impl Size for u32 { fn size(&self) -> i64 { *self as i64 + 1 } }
@@ -205,8 +173,8 @@ if (process.argv.includes('--codegen')) {
       fn main() { println!("{}", total(black_box(&[1_i32])) + total(black_box(&[1_u32])) + total(black_box(&[1.0_f64])) + total(black_box(&[Celsius(1.0)])) + total(black_box(&[&Dog(1)])) + total(black_box(&[&Cat(1)]))); }`);
     writeFileSync(go, `package main\ntype Celsius float64\ntype Dog struct{ n int }\ntype Cat struct{ n int }\n//go:noinline\nfunc Total[T any](items []T) int { return len(items) }
       func main() { println(${D.GENERIC.map(({ go: name }) => `Total([]${name}{})`)}) }`);
-    await Promise.all([run('rustc', ['-O', '--edition', '2024', '-A', 'warnings', '-o', join(work, 'mono'), file]), run('go', ['build', '-o', join(work, 'mono-go'), go])]);
-    const [rustNames, goNames] = await Promise.all([run('nm', ['-C', join(work, 'mono')]), run('go', ['tool', 'nm', join(work, 'mono-go')])]);
+    await Promise.all([run('rustc', ['-O', '--edition', '2024', '-A', 'warnings', '-o', temp('mono'), file]), run('go', ['build', '-o', temp('mono-go'), go])]);
+    const [rustNames, goNames] = await Promise.all([run('nm', ['-C', temp('mono')]), run('go', ['tool', 'nm', temp('mono-go')])]);
     assert.equal(rustNames.stdout.match(/mono::total/g).length, all.length);
     assert.deepEqual([...goNames.stdout.matchAll(/T main\.Total\[go\.shape\.(.*?)\]/g)].map(m => m[1]).sort(), [...shapes.keys()].sort());
     assert.equal(goNames.stdout.match(/main\.\.dict\.Total/g).length, all.length);
@@ -214,13 +182,4 @@ if (process.argv.includes('--codegen')) {
   };
 }
 
-try {
-  // 等全部結束才清理暫存檔，否則還在編譯的檢查會蓋掉真正的錯誤。
-  const results = await Promise.allSettled(Object.entries(checks).map(async ([name, check]) => `${name} ${await check()}`));
-  const failed = results.find(({ status }) => status === 'rejected');
-  if (failed) throw failed.reason;
-  const done = results.map(({ value }) => value);
-  console.log(`diagrams OK：${done.join('、')}`);
-} finally {
-  rmSync(work, { recursive: true, force: true });
-}
+await runChecks('diagrams', checks);

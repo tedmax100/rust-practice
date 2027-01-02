@@ -193,6 +193,10 @@ Positive
 
 在 Rust，**預設不可變**，要修改才寫 `mut`。
 
+Go 的 `:=` 在內層大括號會建立新變數，多打一個冒號就改不到外層，`err` 常常這樣被蓋掉。Rust 的 `let` 也一樣。不同的是 Rust 在**同一層**也能重複 `let`，Go 則會報 `no new variables on left side of :=`：
+
+[互動圖：新的變數，還是改原本的？](https://tedmax100.github.io/rust-practice/scope/?part=names)
+
 ### 數字轉型：不會悄悄溢位
 
 Go 的轉型是無條件的，窄化時會靜默截斷：
@@ -231,7 +235,7 @@ Negative
 : Rust 也有 as 轉型，行為與 Go 的強制轉型類似，會靜默截斷。風格指南與 clippy 都建議盡量用 From 與 TryFrom，只有真的需要位元層級的行為才用 as。
 
 ## 所有權：沒有 GC 的記憶體管理
-Duration: 15
+Duration: 20
 
 這是 Go 開發者最大的思維轉換。Go 用 GC 自動回收，你幾乎不用想記憶體；Rust 沒有 GC，由**編譯器**根據所有權規則決定何時釋放，執行期零成本。
 
@@ -240,6 +244,43 @@ Duration: 15
 1. 每個值有一個擁有者。
 2. 同一時間只有一個擁有者。
 3. 擁有者離開作用域，值就被釋放。
+
+### 作用域：大括號管的事比 Go 多
+
+第三條規則讓 `{}` 在 Rust 裡的份量比 Go 重得多：
+
+| 走到 `}` 的時候 | Go | Rust |
+|-----------------|----|------|
+| 名字 | 看不到了 | 看不到了 |
+| 資料 | 由 GC 決定何時回收 | 馬上釋放 |
+| 檔案、連線、鎖 | 要寫 `defer`，等**函式**結束 | 自動關閉 |
+| 外面指向它的參考 | 可以繼續用 | 編譯不過 |
+
+自動關閉靠的是 `Drop`，它就像每個值自己帶著的 `defer`：
+
+```rust
+struct Conn(u32);
+
+impl Drop for Conn {
+    fn drop(&mut self) {
+        println!("關閉 {}", self.0);
+    }
+}
+
+fn main() {
+    for id in 1..=2 {
+        let _conn = Conn(id);
+        println!("使用 {id}");
+    }
+    println!("迴圈結束");
+}
+```
+
+兩個連線都在「迴圈結束」之前就關閉了。Go 在迴圈裡寫 `defer conn.Close()`，則會全部累積到函式結束才關。增加圈數，看同時開著幾個：
+
+[互動圖：defer 等函式結束，Rust 等大括號結束](https://tedmax100.github.io/rust-practice/scope/?part=closing)
+
+想在函式中途就關閉，可以用一層大括號包起來，或呼叫 `drop(conn)`。
 
 ### 賦值是「移動」，不是「共享」
 
@@ -322,6 +363,10 @@ fn main() {
 ```
 
 正確做法是回傳擁有的值 `String`，讓所有權交給呼叫端。
+
+不只是函式，任何大括號都一樣。切換 Go 和 Rust，看資料活到哪一行：
+
+[互動圖：參考不能活得比資料久](https://tedmax100.github.io/rust-practice/scope/?part=escaping)
 
 ### 沒有 nil：Option
 
@@ -837,6 +882,10 @@ Go                              Rust
 | `internal/` 目錄 | `pub(crate)`：crate 內可見 |
 
 Rust 的欄位也可以個別決定是否公開，粒度比 Go 的整個 package 更細。
+
+另一個差別是**模組裡可以再放模組**。裡面的看得到外面沒公開的東西，外面的看不到裡面的。Go 在同一個 package 裡則全都看得到：
+
+[互動圖：誰看得到這個函式？](https://tedmax100.github.io/rust-practice/scope/?part=visible)
 
 ### 風格指南相關
 
@@ -1598,6 +1647,7 @@ Duration: 5
 | select、逾時、取消 | `select`、`time.After`、`context` | `tokio::select!`、`timeout`、`CancellationToken` |
 | 只初始化一次 | `sync.Once` | `OnceLock` |
 | 零值 | 自動 | `Default` |
+| 離開時清理 | `defer`，函式結束時執行 | `Drop`，大括號結束時執行 |
 | 記憶體 | GC | 所有權與借用 |
 | 測試 | `_test.go` | `#[cfg(test)]` |
 

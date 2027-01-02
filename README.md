@@ -19,6 +19,7 @@ Rust 實戰與進階教學系列，所有教學範例皆嚴格遵循 [Google Rus
 |---|---|---|
 | **Rust 入門：從第一行就寫對** | 對照 Google Rust Style Guide，養成良好慣用法。涵蓋變數、所有權、字串、struct/enum、模式匹配、錯誤處理、集合、trait、閉包與測試文件。 | [進入課程 ➔](https://tedmax100.github.io/rust-practice/rust-style-basics/) |
 | **Rust 互動圖解** | 十二張可以動手玩的圖，涵蓋所有權、字串、迭代器、閉包、async、泛型、Drop 與效能，也嵌在各課程的對應章節。 | [開啟互動頁 ➔](https://tedmax100.github.io/rust-practice/diagrams/) |
+| **作用域互動圖解** | 用 Go 的角度學 Rust 作用域：遮蔽、`defer` 與 `Drop`、參考能不能帶出大括號、`pub` 的界線。 | [開啟互動頁 ➔](https://tedmax100.github.io/rust-practice/scope/) |
 | **&mut 互動圖解** | 為什麼編譯器說「不能同時借用」：調換程式順序、切開 slice、選擇借哪個欄位，看每個借用活多久，附 Go 對照。 | [開啟互動頁 ➔](https://tedmax100.github.io/rust-practice/mut-borrow/) |
 | **Go 開發者學 Rust：從 go mod 到 Cargo** | 給熟悉 Go 的開發者：用 go mod、interface、goroutine 視角切入 Rust，全範例附 Go 對照。 | [進入課程 ➔](https://tedmax100.github.io/rust-practice/rust-for-gophers/) |
 | **Go 開發者學 Rust 泛型：從 GC shape 到單態化** | 用 Go 泛型當對照：trait bound、記憶體佈局、字典與單態化的差別，以及何時用泛型、何時用 `dyn`。 | [進入課程 ➔](https://tedmax100.github.io/rust-practice/rust-generics-for-gophers/) |
