@@ -18,6 +18,7 @@ Duration: 5
 
 - 變數、型別、函式與控制流程
 - 所有權與借用（Rust 最重要的觀念），以及字串與 UTF-8
+- 生命週期標註，以及 `Box`、`Rc`、`RefCell`、`Arc` 的選擇
 - struct、enum、newtype 的設計與模式匹配
 - `Option` / `Result` 錯誤處理
 - `Vec`、`HashMap`、迭代器與閉包
@@ -642,7 +643,140 @@ fn main() {
 }
 ```
 
-這裡完全不需要 `clone()`：用借用加上生命週期標註就能回傳參考。
+這裡完全不需要 `clone()`，直接回傳參考就好。簽名裡的 `'a` 是**生命週期標註**，下一章就會說明。
+
+## 生命週期：參考借自誰
+Duration: 10
+
+### 大部分時候不用寫
+
+上一章說過，參考不能活得比資料久。要檢查這件事，編譯器得先知道**參考借自誰**。只有一個參考進來時，答案很明顯，你什麼都不用寫：
+
+```rust
+fn first_word(text: &str) -> &str {
+    text.split_whitespace().next().unwrap_or_default()
+}
+
+fn main() {
+    let line = String::from("cargo run --release");
+    println!("{}", first_word(&line));
+}
+```
+
+### 兩個參考進來，就要說清楚
+
+```rust
+// 反例：編譯器不知道回傳的借自 first 還是 second
+fn longest(first: &str, second: &str) -> &str {
+    if first.len() >= second.len() {
+        first
+    } else {
+        second
+    }
+}
+
+fn main() {
+    println!("{}", longest("borrow", "checker"));
+}
+```
+
+```console
+error[E0106]: missing lifetime specifier
+  = help: this function's return type contains a borrowed value, but the signature does not say
+          whether it is borrowed from `first` or `second`
+help: consider introducing a named lifetime parameter
+2 | fn longest<'a>(first: &'a str, second: &'a str) -> &'a str {
+```
+
+錯誤訊息直接給了答案。這個 `'a` 分成三個部分：
+
+| 部分 | 意思 |
+|------|------|
+| `longest<'a>` | 宣告一個名字，叫做 `'a` |
+| `first: &'a str, second: &'a str` | 這兩個參數都可能被借出去 |
+| `-> &'a str` | 回傳的參考，借自標了 `'a` 的參數 |
+
+`'a` 只是說明，**不會讓任何資料活久一點**。換不同的簽名，看回傳的參考能用到哪一行：
+
+[互動圖：編譯器只看簽名，不看函式裡面](https://tedmax100.github.io/rust-practice/lifetimes/?part=signature)
+
+### 只標真的會回傳的參數
+
+`prefix` 只是拿來比對，不會被回傳，就不要標。這樣呼叫的人可以早點丟掉它：
+
+```rust
+/// 回傳的是 `text` 的一部分，和 `prefix` 無關。
+fn strip<'a>(text: &'a str, prefix: &str) -> &'a str {
+    text.strip_prefix(prefix).unwrap_or(text)
+}
+
+fn main() {
+    let line = String::from("port=8080");
+    let value = {
+        let prefix = String::from("port=");
+        strip(&line, &prefix)
+    };
+    println!("{value}");
+}
+```
+
+按「編輯」替 `prefix` 也標上 `'a` 再執行，看看會發生什麼。
+
+### 要自己寫嗎？
+
+[互動圖：六題小測驗：這個要自己寫 'a 嗎](https://tedmax100.github.io/rust-practice/lifetimes/?part=quiz)
+
+### struct 裡放參考
+
+struct 裡只要有參考，就一定要標。下面的 `Setting` 沒有複製任何文字，兩個欄位都指向原本的那一行：
+
+```rust
+/// 從一行設定切出來的兩段，內容仍然屬於原本的字串。
+#[derive(Debug, PartialEq)]
+struct Setting<'a> {
+    key: &'a str,
+    value: &'a str,
+}
+
+fn parse(line: &str) -> Option<Setting<'_>> {
+    let (key, value) = line.split_once('=')?;
+    Some(Setting {
+        key: key.trim(),
+        value: value.trim(),
+    })
+}
+
+fn main() {
+    let line = String::from("port = 8080");
+    println!("{:?}", parse(&line));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn splits_at_the_first_equal_sign() {
+        let expected = Setting {
+            key: "name",
+            value: "a=b",
+        };
+        assert_eq!(parse("name = a=b"), Some(expected), "只切第一個等號");
+        assert_eq!(parse("沒有等號"), None, "沒有等號就不是設定");
+    }
+}
+```
+
+`Setting<'_>` 的意思是「這裡面有借來的東西，借自誰由編譯器判斷」。代價是 `Setting` 還在用的時候，原本的文字不能改也不能丟：
+
+[互動圖：struct 裡放參考，還是放 String](https://tedmax100.github.io/rust-practice/lifetimes/?part=holder)
+
+Positive
+: 剛開始學的時候，struct 的欄位先用 String 就好。等到真的需要省下複製的成本，再改成參考。
+
+### `'static`：整個程式執行期間都在
+
+`"寫死在程式裡的文字"` 的型別是 `&'static str`，因為它一直都在。看到編譯器建議加 `'static` 時先停一下：它常常只是猜測，真正的問題多半是**你想回傳函式裡新建的資料**。這時應該直接回傳 `String`。
 
 ## 字串與 UTF-8
 Duration: 6
@@ -701,7 +835,7 @@ Negative
 : 一個 char 也不一定等於畫面上的一個字。像 👨‍👩‍👧 這個表情符號看起來是一個，實際由 5 個 char 組成。要精確處理，可以用 unicode-segmentation 套件。
 
 ## struct、enum 與 newtype
-Duration: 15
+Duration: 17
 
 ### 用 enum 取代意義不明的 bool
 
@@ -754,6 +888,70 @@ fn main() {
 - **優先具名欄位**：避免用 tuple 或一般的 tuple struct，唯一例外是單一欄位的 newtype。
 - **建構函式**用 `new()`；有多種建構方式時用 `new_with_foo()` 或 `from_foo()`；可能失敗則用 `try_new()` 回傳 `Result`。
 - **getter**：`foo()` 回傳參考（`Copy` 型別回傳值）、`foo_mut()`、`set_foo()`，不要加 `get_` 前綴。
+
+### 從舊的值建立新的：`..`
+
+只想改幾個欄位時，其他的用 `..base` 帶過來：
+
+```rust
+struct Server {
+    host: String,
+    port: u16,
+    timeout_secs: u32,
+}
+
+fn describe(server: &Server) -> String {
+    format!(
+        "{}:{}，逾時 {} 秒",
+        server.host, server.port, server.timeout_secs
+    )
+}
+
+fn main() {
+    let base = Server {
+        host: String::from("localhost"),
+        port: 80,
+        timeout_secs: 30,
+    };
+    let backup = Server {
+        host: String::from("backup.local"),
+        ..base
+    };
+    println!("{}", describe(&base));
+    println!("{}", describe(&backup));
+}
+```
+
+要注意 `..base` 會**搬走**沒有另外指定的欄位。上面指定了 `host`，剩下的都是數字，直接複製就好，所以 `base` 還能用。如果沒有指定，`host` 就被搬走了：
+
+```rust
+// 反例：host 沒有另外指定，所以被搬走了
+#[derive(Debug)]
+struct Server {
+    host: String,
+    port: u16,
+}
+
+fn main() {
+    let base = Server {
+        host: String::from("localhost"),
+        port: 80,
+    };
+    let secure = Server { port: 443, ..base };
+    println!("{secure:?}");
+    println!("{}", base.host);
+}
+```
+
+```console
+error[E0382]: borrow of moved value: `base.host`
+13 |     let secure = Server { port: 443, ..base };
+   |                  ---------------------------- value moved here
+15 |     println!("{}", base.host);
+   |                    ^^^^^^^^^ value borrowed here after move
+```
+
+有實作 `Default` 的型別，常寫成 `..Default::default()`，只列出和預設不同的欄位。
 
 ### 方法的三種 self
 
@@ -1010,7 +1208,7 @@ fn main() {
 - 絕對不要在 first-party 程式碼用 `catch_unwind` 當作正常錯誤處理。
 
 ## 集合：Vec 與 HashMap
-Duration: 10
+Duration: 12
 
 ### 讀取：索引還是 get
 
@@ -1018,6 +1216,30 @@ Duration: 10
 |------|----------|----------|
 | `items[index]`、`map[key]` | panic | 確定一定存在 |
 | `items.get(index)`、`map.get(key)` | 回傳 `None` | 索引或 key 來自外部 |
+
+### 修改裡面的元素：get_mut
+
+`get` 借來看，`get_mut` 借來改。兩者在找不到時都回傳 `None`，不會 panic：
+
+```rust
+/// 替某個人加分。沒有這個人就回傳 `false`。
+fn add_points(scores: &mut [u32], index: usize, points: u32) -> bool {
+    let Some(score) = scores.get_mut(index) else {
+        return false;
+    };
+    *score += points;
+    true
+}
+
+fn main() {
+    let mut scores = vec![70, 85];
+    println!("{}", add_points(&mut scores, 1, 5));
+    println!("{}", add_points(&mut scores, 9, 5));
+    println!("{scores:?}");
+}
+```
+
+`score` 的型別是 `&mut u32`，所以修改時要寫 `*score`。`HashMap` 也有 `get_mut(&key)`，用法相同。
 
 ### entry：沒有就新增，有就更新
 
@@ -1379,6 +1601,188 @@ note: closure cannot be invoked more than once because it moves the variable `re
 note: this value implements `FnOnce`, which causes it to be moved when called
 ```
 
+## 智慧指標：Box、Rc、RefCell 與 Arc
+Duration: 14
+
+### 先問三個問題
+
+前面的值都只有一個擁有者，這樣就夠應付大部分程式。不夠用的時候，先回答三個問題：
+
+| 幾個擁有者 | 要修改嗎 | 跨執行緒嗎 | 用這個 |
+|------------|----------|------------|--------|
+| 一個 | 都可以 | 都可以 | 直接用 `T` |
+| 好幾個 | 只讀 | 不會 | `Rc<T>` |
+| 好幾個 | 要 | 不會 | `Rc<RefCell<T>>` |
+| 好幾個 | 只讀 | 會 | `Arc<T>` |
+| 好幾個 | 要 | 會 | `Arc<Mutex<T>>` |
+
+故意選錯看看，編譯器會說明原因：
+
+[互動圖：選錯智慧指標會怎樣](https://tedmax100.github.io/rust-practice/pointers/?part=choose)
+
+Negative
+: 只是要給別的函式看一下，用借用就好，不需要智慧指標。風格指南的建議是：先用單一擁有者與借用，真的表達不了才用 Rc 或 Arc。
+
+### Box：裝得下自己的型別
+
+算式裡還有算式，型別就會包含自己。`Box` 是一個固定大小的指標，讓編譯器算得出整體多大：
+
+```rust
+enum Expr {
+    Number(i64),
+    Add(Box<Expr>, Box<Expr>),
+    Multiply(Box<Expr>, Box<Expr>),
+}
+
+fn evaluate(expr: &Expr) -> i64 {
+    match expr {
+        Expr::Number(value) => *value,
+        Expr::Add(left, right) => evaluate(left) + evaluate(right),
+        Expr::Multiply(left, right) => evaluate(left) * evaluate(right),
+    }
+}
+
+fn number(value: i64) -> Box<Expr> {
+    Box::new(Expr::Number(value))
+}
+
+fn main() {
+    // 2 * (3 + 4)
+    let sum = Expr::Add(number(3), number(4));
+    let product = Expr::Multiply(number(2), Box::new(sum));
+    println!("{}", evaluate(&product));
+}
+```
+
+`Box` 仍然只有一個擁有者，最外層釋放時，裡面的也會一起釋放。
+
+[互動圖：Box 讓型別裝得下自己](https://tedmax100.github.io/rust-practice/pointers/?part=box)
+
+### Rc：好幾個擁有者
+
+兩個面板都要用同一份佈景，誰先關掉都不知道，就讓它們共同擁有：
+
+```rust
+use std::rc::Rc;
+
+struct Theme {
+    color: String,
+}
+
+struct Panel {
+    title: &'static str,
+    theme: Rc<Theme>,
+}
+
+impl Panel {
+    fn describe(&self) -> String {
+        format!("{}：{}", self.title, self.theme.color)
+    }
+}
+
+fn main() {
+    let theme = Rc::new(Theme {
+        color: String::from("深藍"),
+    });
+    let menu = Panel {
+        title: "選單",
+        theme: Rc::clone(&theme),
+    };
+    let editor = Panel {
+        title: "編輯區",
+        theme,
+    };
+    println!("{}，{}", menu.describe(), editor.describe());
+
+    println!("擁有者：{}", Rc::strong_count(&editor.theme));
+    drop(menu);
+    println!("擁有者：{}", Rc::strong_count(&editor.theme));
+}
+```
+
+`Rc::clone(&theme)` 只把計數加 1，不會複製 `Theme`。寫成 `Rc::clone(&x)` 而不是 `x.clone()`，讀的人才不會誤會成深拷貝，clippy 的 `clone_on_ref_ptr` 會檢查這一點。
+
+[互動圖：數一數還有幾個擁有者](https://tedmax100.github.io/rust-practice/pointers/?part=count)
+
+### RefCell：讓共同擁有的資料也能改
+
+`Rc` 只給看，不給改。包一層 `RefCell`，就能在執行時借來修改：
+
+```rust
+use std::cell::RefCell;
+use std::rc::Rc;
+
+struct Button {
+    name: &'static str,
+    history: Rc<RefCell<Vec<String>>>,
+}
+
+impl Button {
+    fn press(&self) {
+        let entry = format!("按下{}", self.name);
+        self.history.borrow_mut().push(entry);
+    }
+}
+
+fn main() {
+    let history = Rc::new(RefCell::new(Vec::new()));
+    let save = Button {
+        name: "儲存",
+        history: Rc::clone(&history),
+    };
+    let undo = Button {
+        name: "復原",
+        history: Rc::clone(&history),
+    };
+    save.press();
+    undo.press();
+    println!("{:?}", history.borrow());
+}
+```
+
+「有人要寫，就不能有別人在用」這條規則沒有消失，只是**改成執行時檢查**，違反時會 panic：
+
+[互動圖：RefCell 執行時才檢查](https://tedmax100.github.io/rust-practice/pointers/?part=refcell)
+
+### 跨執行緒：Arc 與 Mutex
+
+`Rc` 的計數沒有考慮多執行緒，編譯器不准你送過去。換成 `Arc` 負責共同擁有，`Mutex` 負責一次只讓一個執行緒修改：
+
+```rust
+use std::sync::{Arc, Mutex};
+use std::thread;
+
+fn count_in_parallel(workers: u32) -> u32 {
+    let total = Arc::new(Mutex::new(0));
+    let handles: Vec<_> = (0..workers)
+        .map(|_| {
+            let total = Arc::clone(&total);
+            thread::spawn(move || {
+                for _ in 0..1000 {
+                    *total.lock().expect("其他執行緒沒有 panic") += 1;
+                }
+            })
+        })
+        .collect();
+    for handle in handles {
+        handle.join().expect("執行緒沒有 panic");
+    }
+    let total = total.lock().expect("其他執行緒沒有 panic");
+    *total
+}
+
+fn main() {
+    println!("{}", count_in_parallel(4));
+}
+
+#[test]
+fn no_update_is_lost() {
+    assert_eq!(count_in_parallel(4), 4000);
+}
+```
+
+資料包在 `Mutex` 裡面，不上鎖就碰不到，所以不會有人忘記上鎖。如果執行緒只是要**借用一下**，做完就結束，用 `std::thread::scope` 更簡單，連 `Arc` 都不需要。
+
 ## 模組、文件與測試
 Duration: 13
 
@@ -1496,6 +1900,8 @@ Duration: 5
 | E0502 | 有人在看，你卻要改 | 先用完舊的借用再修改；刪元素用 `retain` |
 | E0499 | 兩個人同時要改 | 用 `split_at_mut` 切開，或只借需要的欄位 |
 | E0597 | 參考活得比資料久 | 把資料整個搬出去，或把它宣告在外層 |
+| E0106 | 看不出參考借自誰 | 標上 `'a`；如果資料是函式裡新建的，改成回傳 `String` |
+| E0277 `cannot be sent` | 這個型別不能跨執行緒 | `Rc` 換成 `Arc`，`RefCell` 換成 `Mutex` |
 | E0382 | 東西已經被拿走 | 改成借用 `&`，或確認真的需要兩份才 `clone()` |
 | E0004 | `match` 漏了情況 | 補上那一種，不要急著寫 `_` |
 | E0603 | 函式或模組沒有公開 | 加上 `pub`，並確認外層模組也公開 |

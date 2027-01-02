@@ -235,7 +235,7 @@ Negative
 : Rust 也有 as 轉型，行為與 Go 的強制轉型類似，會靜默截斷。風格指南與 clippy 都建議盡量用 From 與 TryFrom，只有真的需要位元層級的行為才用 as。
 
 ## 所有權：沒有 GC 的記憶體管理
-Duration: 20
+Duration: 25
 
 這是 Go 開發者最大的思維轉換。Go 用 GC 自動回收，你幾乎不用想記憶體；Rust 沒有 GC，由**編譯器**根據所有權規則決定何時釋放，執行期零成本。
 
@@ -367,6 +367,30 @@ fn main() {
 不只是函式，任何大括號都一樣。切換 Go 和 Rust，看資料活到哪一行：
 
 [互動圖：參考不能活得比資料久](https://tedmax100.github.io/rust-practice/scope/?part=escaping)
+
+### `'a`：把 slice 借自誰寫進簽名
+
+Go 的函式回傳一段 slice 時，從簽名看不出它和哪個參數共用記憶體，只能讀文件或原始碼。Rust 在編譯器看不出來時，會要求你用 `'a` 寫清楚：
+
+[互動圖：編譯器只看簽名，不看函式裡面](https://tedmax100.github.io/rust-practice/lifetimes/?part=signature)
+
+只有一個參考進來時不用寫，所以實際上很少需要。完整說明在 [生命週期互動圖解](https://tedmax100.github.io/rust-practice/lifetimes/)。
+
+### 一種指標變成好幾種
+
+在 Go 裡，`*Config` 可以交給任何人，誰來釋放由 GC 負責，能不能同時修改則靠約定。Rust 把這些約定寫進型別：
+
+| 在 Go 這樣用 `*Config` | Rust |
+|------------------------|------|
+| 傳給函式用一下 | `&Config`，不需要智慧指標 |
+| 好幾個 struct 都存著，只讀 | `Rc<Config>` |
+| 好幾個 goroutine 都存著，只讀 | `Arc<Config>` |
+| 好幾個 goroutine 都會改，旁邊放一個 `sync.Mutex` | `Arc<Mutex<Config>>` |
+| `Child *Folder`，型別包含自己 | `Option<Box<Folder>>` |
+
+選一種需求，再換不同的型別，看編譯器怎麼說：
+
+[互動圖：選錯智慧指標會怎樣](https://tedmax100.github.io/rust-practice/pointers/?part=choose)
 
 ### 沒有 nil：Option
 

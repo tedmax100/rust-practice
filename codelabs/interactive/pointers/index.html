@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>智慧指標互動圖解</title>
+<meta name="claude:search" content="Rust 智慧指標的互動圖解，繁體中文，附 Go 對照。讀者回答幾個人擁有、要不要改、會不會跨執行緒，就知道該用 Box、Rc、RefCell、Arc 還是 Mutex，並能試選錯的結果、增減引用計數、觸發 RefCell panic。白底配群青色與黃色。也可稱為 smart pointer 選擇指南。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Noto+Sans+TC:wght@400;700&family=Noto+Serif+TC:wght@600&family=Spectral:wght@500&display=swap">
+<link rel="stylesheet" href="../shared/page.css">
+<style>
+.ask{display:grid;gap:6px}.ask>div{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;justify-content:space-between;padding-block:6px;border-bottom:1px solid #ffffff4d}.ask span{font-size:17px}
+.need{display:flex;flex-wrap:wrap;gap:0 22px}
+.owners{display:flex;flex-wrap:wrap;gap:10px}.owners>div{display:grid;gap:8px;justify-items:center;padding:12px;border:2px solid var(--ink);border-radius:6px;min-width:92px}.owners b{font:600 20px/1 var(--mono)}.owners>div.gone{opacity:.35;border-style:dashed}
+.data{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:16px;background:var(--key);color:var(--onkey);border:2px solid var(--ink);border-radius:6px;font-weight:600}.data b{font:500 34px/1 Spectral,serif}.data.gone{background:none;color:var(--red);border:2px dashed var(--red)}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><marker id="tip" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="4.5" markerHeight="4.5" orient="auto-start-reverse"><path d="M0 0l10 5-10 5z" fill="context-stroke"/></marker></svg>
+
+<header>
+  <div class="two">
+    <div class="stack">
+      <h1>該用哪一種指標？先回答三個問題</h1>
+      <p>Go 的 <code>*T</code> 一種走天下。Rust 有好幾種，因為它要你先想清楚怎麼用。</p>
+      <div class="ask">
+        <div><span>幾個地方要擁有它？</span><div class="row" id="hero-share" role="group" aria-label="幾個擁有者"></div></div>
+        <div><span>之後還要修改嗎？</span><div class="row" id="hero-change" role="group" aria-label="要不要修改"></div></div>
+        <div><span>會給別的執行緒用嗎？</span><div class="row" id="hero-thread" role="group" aria-label="跨不跨執行緒"></div></div>
+      </div>
+      <p id="hero-say" aria-live="polite">&nbsp;</p>
+    </div>
+    <svg id="hero" viewBox="0 0 560 360" role="img" aria-label="建議使用的型別"></svg>
+  </div>
+</header>
+
+<nav aria-label="章節"><div><a href="#choose">選錯會怎樣</a><a href="#count">數擁有者</a><a href="#refcell">RefCell</a><a href="#box">Box</a><a href="#card">一頁帶走</a></div></nav>
+
+<section id="choose" data-part="choose">
+  <h2>選錯了，編譯器會告訴你為什麼</h2>
+  <p><span>先勾選需求，再換不同的型別試試。每一種組合都是完整的程式，編譯結果和真正的 <code>rustc</code> 相同。</span></p>
+  <div class="two">
+    <div class="stack">
+      <div class="need" id="try-need"></div>
+      <div class="row" id="try-kind" role="group" aria-label="使用的型別"></div>
+      <pre><code id="try-code"></code></pre>
+    </div>
+    <div class="stack"><div id="try-verdict" aria-live="polite"></div><p id="try-say"></p></div>
+  </div>
+</section>
+
+<section id="count" data-part="count">
+  <h2><code>Rc</code> 會數還有幾個擁有者</h2>
+  <p><span>增加或丟掉擁有者，看計數怎麼變。歸零的那一刻，資料就釋放。</span></p>
+  <div class="two">
+    <div class="stack">
+      <div class="owners" id="count-owners"></div>
+      <div id="count-data" aria-live="polite"></div>
+      <div class="row"><button id="count-clone" class="main">Rc::clone 多一個擁有者</button><button id="count-reset">從頭來</button></div>
+      <p id="count-say"></p>
+    </div>
+    <div class="stack"><pre><code id="count-code"></code></pre><div id="count-verdict"></div></div>
+  </div>
+</section>
+
+<section id="refcell" data-part="refcell">
+  <h2><code>RefCell</code>：規則不變，改成執行時檢查</h2>
+  <p><span>「有人要寫，就不能有別人在用」仍然有效，只是編譯器不再替你看著。</span></p>
+  <div class="two">
+    <div class="stack">
+      <div class="row" id="cell-first" role="group" aria-label="第一個借用"></div>
+      <div class="row" id="cell-second" role="group" aria-label="第二個借用"></div>
+      <div class="row" id="cell-released" role="group" aria-label="第一個有沒有先歸還"></div>
+      <pre><code id="cell-code"></code></pre>
+    </div>
+    <div class="stack"><div id="cell-verdict" aria-live="polite"></div><p id="cell-say"></p></div>
+  </div>
+</section>
+
+<section id="box" data-part="box">
+  <h2><code>Box</code>：讓型別裝得下自己</h2>
+  <p><span>資料夾裡還有資料夾。直接放進去，大小就算不完；放一個指標，大小就固定了。</span></p>
+  <div class="two">
+    <div class="stack">
+      <div class="row" id="box-kind" role="group" aria-label="欄位的寫法"></div>
+      <pre><code id="box-code"></code></pre>
+      <div id="box-verdict" aria-live="polite"></div>
+    </div>
+    <div class="stack"><svg id="box-map" viewBox="0 0 460 250" role="img" aria-label="Folder 在記憶體裡的樣子"></svg><p id="box-say"></p></div>
+  </div>
+</section>
+
+<section id="card">
+  <h2>一頁帶走</h2>
+  <p><span>從最上面開始選，能用前面的就不要用後面的。</span></p>
+  <div class="scroll"><table style="min-width:640px">
+    <tr><th>型別</th><th>擁有者</th><th>能修改嗎</th><th>跨執行緒</th><th>代價</th></tr>
+    <tr><td><code>T</code></td><td>一個</td><td>宣告成 <code>mut</code></td><td>可以搬過去</td><td>沒有</td></tr>
+    <tr><td><code>Box&lt;T&gt;</code></td><td>一個</td><td>宣告成 <code>mut</code></td><td>可以搬過去</td><td>配置一次記憶體</td></tr>
+    <tr><td><code>Rc&lt;T&gt;</code></td><td>很多個</td><td>不行</td><td>不行</td><td>加減計數</td></tr>
+    <tr><td><code>Rc&lt;RefCell&lt;T&gt;&gt;</code></td><td>很多個</td><td>可以，執行時檢查</td><td>不行</td><td>計數，加上借用檢查，用錯會 panic</td></tr>
+    <tr><td><code>Arc&lt;T&gt;</code></td><td>很多個</td><td>不行</td><td>可以</td><td>跨執行緒安全的計數，比 <code>Rc</code> 慢一點</td></tr>
+    <tr><td><code>Arc&lt;Mutex&lt;T&gt;&gt;</code></td><td>很多個</td><td>可以，要先上鎖</td><td>可以</td><td>計數，加上等待鎖的時間</td></tr>
+  </table></div>
+  <h3>從 Go 換過來</h3>
+  <div class="scroll"><table>
+    <tr><th>在 Go 這樣寫</th><th>在 Rust 先想</th></tr>
+    <tr><td><code>*Config</code> 傳給好幾個 struct 存著</td><td>只讀用 <code>Rc</code>，跨執行緒用 <code>Arc</code></td></tr>
+    <tr><td><code>*Config</code> 傳給函式用一下</td><td>不需要智慧指標，借用 <code>&amp;Config</code> 就好</td></tr>
+    <tr><td><code>Child *Folder</code></td><td><code>Option&lt;Box&lt;Folder&gt;&gt;</code>，很多個就用 <code>Vec&lt;Folder&gt;</code></td></tr>
+    <tr><td><code>sync.Mutex</code> 放在資料旁邊</td><td><code>Mutex&lt;T&gt;</code> 把資料包在裡面，不上鎖就碰不到</td></tr>
+  </table></div>
+</section>
+
+<footer style="border-top:1px solid var(--line)"><p>每次建置網站時，會拿頁面上的程式和真正的 <code>rustc</code> 比對，包括 panic 的訊息。</p>
+<p>接著讀：<a href="https://tedmax100.github.io/rust-practice/mut-borrow/">&amp;mut 互動圖解</a>、<a href="https://tedmax100.github.io/rust-practice/lifetimes/">生命週期互動圖解</a></p></footer>
+
+<script src="../shared/ui.js"></script>
+<script src="model.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

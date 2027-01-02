@@ -1,0 +1,63 @@
+/* 互動頁共用的外觀。 */
+:root{color-scheme:light dark;
+  --bg:light-dark(#fff,#0d0e18);--ink:light-dark(#14110f,#eceaf2);--soft:light-dark(#5a5b66,#a5a6b8);
+  --blue:light-dark(#1d2bd8,#95a0ff);--field:#1d2bd8;--grey:light-dark(#eceef3,#1a1c2b);--line:light-dark(#cfd2dc,#34374c);
+  --red:light-dark(#d1290f,#ff7a61);--on:light-dark(#fff,#0d0e18);--key:#ffc21a;--onkey:#14110f;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+html{scroll-padding-top:64px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.75 Inter,"Noto Sans TC",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Spectral,"Noto Serif TC",Georgia,serif;font-weight:500;line-height:1.25;margin:0;text-wrap:balance;word-break:keep-all;overflow-wrap:anywhere}
+h1{font-size:clamp(34px,5vw,52px);line-height:1.12}h2{font-size:clamp(28px,3.6vw,40px)}h3{font-size:21px}
+p{margin:0;max-width:62ch}a{color:var(--blue)}
+section,header,footer{padding:clamp(40px,5vw,72px) max(5vw,16px)}
+section>*,header>*,footer>*{width:100%;max-width:1180px;margin-inline:auto}
+section{display:grid;gap:26px;border-top:1px solid var(--line)}
+section>p{margin-block:-12px 0;max-width:1180px}section>p>span{display:block;max-width:62ch}
+nav{position:sticky;top:0;z-index:2;padding-inline:max(5vw,16px);background:var(--bg);border-bottom:1px solid var(--line)}
+nav div{display:flex;gap:4px;overflow-x:auto;max-width:1180px;margin:auto}
+nav a{flex:none;padding:12px 16px 12px 0;color:var(--ink);text-decoration:none;font-size:15px}nav a:hover{color:var(--blue);text-decoration:underline}
+.two{display:grid;gap:clamp(20px,3vw,44px);grid-template-columns:minmax(0,1fr)}
+@media(min-width:820px){.two{grid-template-columns:minmax(0,6fr) minmax(0,5fr)}}
+.stack{display:grid;gap:14px;align-content:start}.row{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center}
+svg{display:block;width:100%;height:auto}svg text{font-family:Inter,"Noto Sans TC",sans-serif;fill:var(--ink)}svg text.m{font-family:var(--mono)}
+label{display:block;font-size:15px;font-weight:600}input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--blue)}
+.check{display:flex;gap:10px;align-items:center;min-height:44px;font:600 15px/1.3 var(--mono)}input[type=checkbox]{width:22px;height:22px;margin:0;accent-color:var(--blue)}
+button{font:600 15px/1.2 Inter,"Noto Sans TC",sans-serif;min-height:44px;padding:8px 14px;border:1px solid var(--blue);border-radius:4px;background:var(--bg);color:var(--blue);cursor:pointer}
+button:hover{background:var(--grey)}button:disabled{opacity:.35;cursor:default}button[aria-pressed=true],button.main{background:var(--blue);color:var(--on)}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+code{font-family:var(--mono);font-size:.9em;overflow-wrap:anywhere}
+pre{margin:0;padding:14px 16px;overflow-x:auto;background:var(--grey);border-radius:4px;line-height:1.7;tab-size:4}pre code{overflow-wrap:normal;font-size:13.5px}
+pre span{display:inline-block;min-width:100%}pre .wrong{background:var(--red);color:var(--on)}pre .past{opacity:.5}pre .now{background:var(--key);color:var(--onkey)}
+.verdict{display:grid;gap:4px;padding-left:14px;border-left:4px solid var(--blue)}.verdict.no{border-color:var(--red)}
+.verdict strong{font:500 22px/1.3 Spectral,"Noto Serif TC",serif;color:var(--blue)}.verdict.no strong{color:var(--red)}
+.bad{color:var(--red)}b.n{font:500 30px/1.1 Spectral,serif;color:var(--blue)}b.n.bad{color:var(--red)}
+table{border-collapse:collapse;width:100%}td,th{text-align:left;vertical-align:top;padding:10px 12px 10px 0;border-bottom:1px solid var(--line);font-size:15px}.scroll{overflow-x:auto}
+/* 首屏 */
+header{background:var(--field);color:#fff}header .two{align-items:center;grid-template-columns:minmax(0,1fr)}header p{font-size:18px}
+@media(min-width:820px){header .two{grid-template-columns:minmax(0,5fr) minmax(0,6fr)}}
+header button{background:transparent;color:#fff;border-color:#fff}header button:hover{background:#fff;color:#1d2bd8}
+header button[aria-pressed=true]{background:#fff;color:#1d2bd8}header button.main{background:var(--key);border-color:var(--key);color:var(--onkey)}
+header :focus-visible{outline-color:#fff}header svg text{fill:#fff}#hero-say{min-height:3.5em}
+/* 程式旁邊的長條 */
+.lanes{display:grid;grid-template-columns:auto minmax(0,1fr);background:var(--grey);border-radius:4px;padding-block:8px;--h:34px}
+.gutter{display:grid;grid-auto-columns:max-content;column-gap:10px;padding:0 12px;border-right:1px solid var(--line)}
+.gutter span{font:600 12.5px/1 var(--mono);display:flex;align-items:center;justify-content:center;white-space:nowrap}
+.gutter i{justify-self:center;width:16px;border:2px solid var(--ink);background:var(--key);border-block-width:0}
+.gutter i.first{border-top-width:2px;border-radius:7px 7px 0 0;margin-top:7px}.gutter i.last{border-bottom-width:2px;border-radius:0 0 7px 7px;margin-bottom:7px}.gutter i.first.last{border-radius:7px}
+.gutter i.hidden{background:var(--bg);border-style:dashed;border-color:var(--soft)}.gutter i.borrow{background:var(--bg);border-color:var(--blue)}
+.gutter i.bad{background:var(--red);border-color:var(--red)}.gutter i.kept{background:repeating-linear-gradient(135deg,var(--key) 0 5px,var(--bg) 5px 10px)}
+.src{overflow-x:auto;display:grid;grid-auto-rows:var(--h);align-content:start}
+.src div{display:flex;align-items:center;gap:10px;padding-inline:12px;min-width:max-content;white-space:pre;tab-size:4;font:14px/1 var(--mono)}
+.src .head{font:600 12.5px/1 Inter,"Noto Sans TC",sans-serif;color:var(--soft)}.src .wrong{background:var(--red);color:var(--on)}.src b{font-weight:400;color:var(--soft);min-width:2ch;text-align:right}.src .wrong b{color:inherit}
+@media(max-width:619px){.gutter{padding:0 8px}.src div{font-size:13px;padding-inline:8px;tab-size:2}}
+.keys{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;color:var(--soft)}.keys span{display:flex;gap:8px;align-items:center}.keys i{width:16px;height:16px;border:2px solid var(--ink);border-radius:4px;background:var(--key)}
+.keys i.hidden{background:var(--bg);border:2px dashed var(--soft)}.keys i.borrow{background:var(--bg);border-color:var(--blue)}.keys i.bad{background:var(--red);border-color:var(--red)}.keys i.kept{background:repeating-linear-gradient(135deg,var(--key) 0 5px,var(--bg) 5px 10px)}
+/* 總覽 */
+.four{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr))}
+.four a{display:grid;grid-template-rows:auto 1fr auto;color:var(--ink);text-decoration:none;border:2px solid var(--field);border-radius:6px;overflow:hidden;background:var(--bg)}.four a:hover{border-color:var(--ink)}
+.four h3{background:var(--field);color:#fff;padding:12px 16px}.four p{padding:12px 16px;background:var(--grey);font-weight:600;font-size:15px}.four svg{padding:10px 12px;align-self:center}
+/* 嵌入教學時，只顯示 ?part= 指定的圖 */
+.embed section{padding:18px 16px;border:0;gap:18px}.embed h2{font-size:22px}.embed section>p{margin-top:-8px}.embed .two{grid-template-columns:minmax(0,1fr);gap:18px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}

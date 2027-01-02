@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>生命週期互動圖解</title>
+<meta name="claude:search" content="Rust 生命週期標註 'a 的互動圖解，繁體中文，附 Go 對照。讀者可以切換函式簽名與回傳值，看參考借自誰、能用到哪一行，做小測驗判斷何時要寫 'a，並比較 struct 存參考與存 String。白底配群青色與黃色。也可稱為 lifetime、borrow checker、E0106 視覺化教學。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Noto+Sans+TC:wght@400;700&family=Noto+Serif+TC:wght@600&family=Spectral:wght@500&display=swap">
+<link rel="stylesheet" href="../shared/page.css">
+<style>
+.lanes{--h:29px}@media(max-width:619px){.gutter{column-gap:6px;padding:0 6px}.gutter span{font-size:11.5px}}
+.quiz{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr))}
+.quiz>div{display:grid;gap:10px;align-content:start;padding:16px;border:2px solid var(--line);border-radius:6px}.quiz>div.right{border-color:var(--blue)}.quiz>div.miss{border-color:var(--red)}
+.quiz code.q{font-size:15px;font-weight:600}.quiz b{color:var(--blue)}.quiz .miss b{color:var(--red)}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><marker id="tip" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="4.5" markerHeight="4.5" orient="auto-start-reverse"><path d="M0 0l10 5-10 5z" fill="context-stroke"/></marker></svg>
+
+<header>
+  <div class="two">
+    <div class="stack">
+      <h1><code style="font-size:.85em">'a</code> 在問：這個參考借自誰？</h1>
+      <p>它不會讓資料活久一點，也不會改變程式怎麼執行。它是寫給編譯器看的說明。</p>
+      <div class="row" id="hero-pick" role="group" aria-label="哪些參數標了 'a"></div>
+      <p id="hero-say" aria-live="polite">&nbsp;</p>
+    </div>
+    <svg id="hero" viewBox="0 0 560 330" role="img" aria-label="回傳的參考能用多久"></svg>
+  </div>
+</header>
+
+<nav aria-label="章節"><div><a href="#signature">簽名</a><a href="#quiz">何時要寫</a><a href="#holder">放進 struct</a><a href="#card">一頁帶走</a></div></nav>
+
+<section id="signature" data-part="signature">
+  <h2>編譯器只看簽名，不看函式裡面</h2>
+  <p><span><code>pick</code> 收到兩個參考，回傳其中一個。改變簽名、內容和使用的位置，看哪些組合行得通。</span></p>
+  <div class="two">
+    <div class="stack">
+      <div class="row" id="sig-sig" role="group" aria-label="簽名"></div>
+      <div class="row" id="sig-body" role="group" aria-label="函式回傳"></div>
+      <div class="row" id="sig-where" role="group" aria-label="在哪裡使用"></div>
+      <div id="sig-lanes"></div>
+      <div class="keys"><span><i></i>擁有資料</span><span><i class="borrow"></i>只是借用</span><span><i class="bad"></i>資料可能已經不在</span></div>
+    </div>
+    <div class="stack"><div id="sig-verdict" aria-live="polite"></div><svg id="sig-map" viewBox="0 0 460 190" role="img" aria-label="依照簽名，chosen 可能借自誰"></svg><p id="sig-say"></p></div>
+  </div>
+</section>
+
+<section id="quiz" data-part="quiz">
+  <h2>這個要自己寫 <code>'a</code> 嗎？</h2>
+  <p><span>大部分時候編譯器會自動補上。猜猜看，下面哪些一定要你自己寫？</span></p>
+  <div class="quiz" id="quiz-list"></div>
+  <p id="quiz-score" aria-live="polite"></p>
+</section>
+
+<section id="holder" data-part="holder">
+  <h2>struct 裡放參考，就得看別人的臉色</h2>
+  <p><span><code>Note</code> 記下一段文字的前 5 個字。存參考比較省，存 <code>String</code> 比較自由。</span></p>
+  <div class="two">
+    <div class="stack">
+      <div class="row" id="hold-kind" role="group" aria-label="Note 存什麼"></div>
+      <div class="row" id="hold-action" role="group" aria-label="中間做什麼"></div>
+      <pre><code id="hold-code"></code></pre>
+    </div>
+    <div class="stack"><div id="hold-verdict" aria-live="polite"></div><svg id="hold-map" viewBox="0 0 460 190" role="img" aria-label="note 和 text 的記憶體"></svg><p id="hold-say"></p></div>
+  </div>
+</section>
+
+<section id="card">
+  <h2>一頁帶走</h2>
+  <div class="scroll"><table>
+    <tr><th>情況</th><th>怎麼寫</th></tr>
+    <tr><td>只有一個參考進來</td><td>不用寫，編譯器自動補上</td></tr>
+    <tr><td>方法有 <code>&amp;self</code></td><td>不用寫，預設借自 <code>self</code></td></tr>
+    <tr><td>好幾個參考進來，回傳其中一個</td><td>可能回傳的都標 <code>'a</code>，不會回傳的不要標</td></tr>
+    <tr><td>struct 裡有參考</td><td><code>struct Note&lt;'a&gt; { part: &amp;'a str }</code></td></tr>
+    <tr><td>回傳寫死在程式裡的文字</td><td><code>&amp;'static str</code></td></tr>
+    <tr><td>回傳函式裡新建的資料</td><td>別用參考，直接回傳 <code>String</code></td></tr>
+  </table></div>
+  <h3>看到這些訊息，先想這件事</h3>
+  <div class="scroll"><table>
+    <tr><th>訊息</th><th>意思</th></tr>
+    <tr><td>E0106 <code>missing lifetime specifier</code></td><td>編譯器不知道借自誰，要你說清楚</td></tr>
+    <tr><td>E0621 <code>explicit lifetime required</code></td><td>簽名沒說會借自它，函式卻回傳了它</td></tr>
+    <tr><td>E0597 <code>does not live long enough</code></td><td>借的東西先消失了</td></tr>
+    <tr><td>E0505 <code>cannot move out … borrowed</code></td><td>還有人在借，就想把它交出去或丟掉</td></tr>
+    <tr><td>E0515 <code>cannot return reference</code></td><td>想回傳函式裡的區域變數，改成回傳資料本身</td></tr>
+  </table></div>
+  <h3>為什麼 Go 不用寫</h3>
+  <p><span>Go 的 GC 會看還有沒有人指著資料，所以參考永遠有效。代價是一小段 slice 就能讓整塊大資料一直留在記憶體裡，而且從簽名看不出回傳的 slice 和哪個參數共用記憶體。Rust 把這件事寫進簽名，由編譯器檢查。</span></p>
+</section>
+
+<footer style="border-top:1px solid var(--line)"><p>每次建置網站時，會拿頁面上的程式和真正的 <code>rustc</code> 比對。</p>
+<p>接著讀：<a href="https://tedmax100.github.io/rust-practice/scope/">作用域互動圖解</a>、<a href="https://tedmax100.github.io/rust-practice/pointers/">智慧指標互動圖解</a></p></footer>
+
+<script src="../shared/ui.js"></script>
+<script src="model.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
