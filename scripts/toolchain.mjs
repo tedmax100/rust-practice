@@ -16,9 +16,9 @@ export const temp = name => join(work, name);
 const output = async binary => (await run(binary, { maxBuffer: 1 << 26 })).stdout.replace(/\n$/, '').split('\n');
 
 /** 編譯並執行，回傳每一行輸出。 */
-export async function rust(name, source) {
+export async function rust(name, source, flags = []) {
   writeFileSync(temp(`${name}.rs`), source);
-  await run('rustc', ['--edition', '2024', '-A', 'warnings', '-o', temp(name), temp(`${name}.rs`)]);
+  await run('rustc', ['--edition', '2024', '-A', 'warnings', ...flags, '-o', temp(name), temp(`${name}.rs`)]);
   return output(temp(name));
 }
 

@@ -168,6 +168,68 @@
   choose('cast-type', Object.keys(D.INTS).map(type => [type, type]), number.type, type => { number.type = type; castDraw(); });
   castDraw();
 
+  /* ---------- 溢位 ---------- */
+  const over = { type: 'u8', op: 'add', at: { u8: [200, 100], i8: [100, 50], u16: [60000, 20000] } };
+  function overDraw(reset) {
+    const { type, op } = over, { low, high } = D.cast(0, type), inputs = [$('over-a'), $('over-b')];
+    if (reset) inputs.forEach((input, i) => { input.min = low; input.max = high; input.value = over.at[type][i]; });
+    const [a, b] = inputs.map(input => +input.value), { sign } = D.OPERATORS[op];
+    const { exact, fits, wrapped, saturated, panic } = D.arithmetic(type, op, a, b), span = high - low + 1;
+    $('over-a-n').textContent = minus(a);
+    $('over-b-n').textContent = minus(b);
+    const CX = 260, CY = 152, R = 104, spot = (value, r = R) => { const turn = (value - low) / span * 2 * Math.PI; return [CX + r * Math.sin(turn), CY - r * Math.cos(turn)]; };
+    const delta = exact - a, sweep = Math.max(-span * .97, Math.min(span * .97, delta)), [x1, y1] = spot(a), [x2, y2] = spot(a + sweep);
+    const path = Math.abs(sweep) / span < .012 ? '' : `<path d="M${x1} ${y1}A${R} ${R} 0 ${Math.abs(sweep) > span / 2 ? 1 : 0} ${sweep > 0 ? 1 : 0} ${x2} ${y2}" fill="none" stroke="${fits ? 'var(--blue)' : 'var(--red)'}" stroke-width="12"/>`;
+    const dot = (value, text, fill, ink) => { const [x, y] = spot(value), [tx, ty] = spot(value, R + 34); return `<circle cx="${x}" cy="${y}" r="11" fill="${fill}" stroke="var(--ink)" stroke-width="3"/><text class="m" x="${tx}" y="${ty + 6}" font-size="18" font-weight="700" text-anchor="${tx > CX + 30 ? 'start' : tx < CX - 30 ? 'end' : 'middle'}" ${ink}>${text}</text>`; };
+    $('over-map').innerHTML = `<circle cx="${CX}" cy="${CY}" r="${R}" fill="none" stroke="var(--line)" stroke-width="12"/>${path}
+      <path d="M${CX} ${CY - R - 15}v30" stroke="var(--ink)" stroke-width="4"/><text class="m" x="${CX - 12}" y="${CY - R + 32}" font-size="15" text-anchor="end">${minus(high)}</text><text class="m" x="${CX + 12}" y="${CY - R + 32}" font-size="15">${minus(low)}</text>
+      <text x="${CX}" y="${CY + 8}" font-size="19" text-anchor="middle">${fits ? '放得下' : '繞過頭了'}</text><text class="m" x="${CX}" y="${CY + 34}" font-size="17" text-anchor="middle">${minus(a)} ${sign} ${b < 0 ? `(${minus(b)})` : b}</text>
+      ${dot(a, `a=${minus(a)}`, 'var(--bg)', '')}${a === wrapped ? '' : dot(wrapped, minus(wrapped), fits ? 'var(--key)' : 'var(--red)', fits ? '' : 'style="fill:var(--red)"')}`;
+    const name = D.OPERATORS[op].name, row = (left, result, bad) => `<tr><td>${left}</td><td class="${bad ? 'bad' : ''}"><code>${result}</code></td></tr>`;
+    $('over-table').innerHTML = row('Go', minus(wrapped), !fits) + row('Rust，開發時（<code>cargo run</code>）', fits ? minus(exact) : `panic：${panic}`, !fits) + row('Rust，上線後（<code>--release</code>）', minus(wrapped), !fits)
+      + row(`<code>a.checked_${name}(b)</code>`, fits ? `Some(${minus(exact)})` : 'None') + row(`<code>a.saturating_${name}(b)</code>`, minus(saturated)) + row(`<code>a.wrapping_${name}(b)</code>`, minus(wrapped));
+    $('over-say').innerHTML = fits ? `答案是 ${minus(exact)}，在 ${minus(low)} 到 ${minus(high)} 之間，每一種寫法都一樣。把數字調大試試。`
+      : `正確答案是 <b>${minus(exact)}</b>，但 <code>${type}</code> 只放得下 ${minus(low)} 到 ${minus(high)}。<b>同一行程式，開發時會當掉，上線後卻悄悄得到 ${minus(wrapped)}。</b>可能超過的地方，用 <code>checked_${name}</code> 明確處理。`;
+  }
+  choose('over-type', ['u8', 'i8', 'u16'].map(type => [type, type]), over.type, type => { over.type = type; overDraw(true); });
+  choose('over-op', [['add', 'a + b'], ['subtract', 'a - b'], ['multiply', 'a * b']], over.op, op => { over.op = op; overDraw(); });
+  for (const id of ['over-a', 'over-b']) on(id, 'input', () => overDraw());
+  overDraw(true);
+
+  /* ---------- 格式化 ---------- */
+  const VALUES = { integer: 42, float: 3.14159, text: 'Rust', chinese: '你好' };
+  const fmt = { value: 'float', align: '>', fill: '*', precision: 2, radix: '', zero: false, plus: false };
+  function fmtDraw() {
+    const value = VALUES[fmt.value], kind = typeof value === 'string' ? 'text' : fmt.value, number = kind !== 'text', width = +$('fmt-width').value;
+    const { spec, out, go } = D.formatting({ ...fmt, kind, value, width });
+    $('fmt-width-n').textContent = width || '不指定';
+    $('fmt-precision-box').hidden = kind === 'integer';
+    $('fmt-radix-box').hidden = kind !== 'integer';
+    $('fmt-flags').hidden = !number;
+    $('fmt-precision-label').textContent = number ? '小數點後幾位' : '最多幾個字';
+    const shown = typeof value === 'string' ? `"${value}"` : value;
+    $('fmt-code').innerHTML = source([`println!("${spec}", ${shown});`, go ? `fmt.Printf("${go}\\n", ${shown})  // Go` : '// Go 的 Printf 沒有置中，也不能自己選填充的字元'], { 0: 'now' });
+    const chars = Array.from(out), core = Array.from(D.formatting({ ...fmt, kind, value, width: 0, zero: false }).out).length;
+    const first = number && fmt.zero ? chars.length - core : fmt.align === '^' ? Math.floor((chars.length - core) / 2) : (fmt.align || (number ? '>' : '<')) === '>' ? chars.length - core : 0;
+    $('fmt-out').innerHTML = chars.map((char, i) => `<i class="${i < first || i >= first + core ? 'pad' : ''}">${char === ' ' ? '␣' : escape(char)}</i>`).join('');
+    $('fmt-say').innerHTML = fmt.value === 'chinese' && width ? '寬度算的是<b>字數</b>。中文字在終端機通常佔兩格，所以和英文混在一起時對不齊。表格的欄位名稱用英文，是最簡單的解法。'
+      : number && fmt.zero && width ? '<code>0</code> 表示用零補滿寬度，正負號會留在最前面。這時對齊和填充的設定都不算數。'
+        : fmt.fill && !fmt.align ? '填充字元一定要和 <code>&lt;</code>、<code>^</code>、<code>&gt;</code> 一起寫。沒有選對齊，就只會補空白。'
+          : width && core > width ? '內容比寬度長，就照原樣印出來，<b>不會被切掉</b>。要切短文字，用 <code>.</code> 指定最多幾個字。'
+            : !fmt.align && width ? `沒有指定對齊時，${number ? '數字靠右' : '文字靠左'}。`
+              : '順序固定是：填充、對齊、正號、補零、寬度、小數位數。變數也能直接寫在裡面，例如 <code>{price:&gt;8.2}</code>。';
+  }
+  const fmtSet = key => value => { fmt[key] = value; fmtDraw(); };
+  choose('fmt-value', [['float', '3.14159'], ['integer', '42'], ['text', '"Rust"'], ['chinese', '"你好"']], fmt.value, fmtSet('value'));
+  choose('fmt-align', [['', '不指定'], ['<', '< 靠左'], ['^', '^ 置中'], ['>', '> 靠右']], fmt.align, fmtSet('align'));
+  choose('fmt-fill', [['', '空白'], ['*', '*'], ['-', '-']], fmt.fill, fmtSet('fill'));
+  choose('fmt-precision', [[null, '不指定'], [0, '.0'], [1, '.1'], [2, '.2'], [3, '.3']], fmt.precision, fmtSet('precision'));
+  choose('fmt-radix', [['', '十進位'], ['x', 'x 十六進位'], ['b', 'b 二進位']], fmt.radix, fmtSet('radix'));
+  $('fmt-flags').innerHTML = [['plus', '+ 顯示正號'], ['zero', '0 用零補滿']].map(([key, label]) => `<label class="check" for="fmt-${key}"><input type="checkbox" id="fmt-${key}" data-key="${key}">${label}</label>`).join('');
+  on('fmt-flags', 'change', event => fmtSet(event.target.dataset.key)(event.target.checked));
+  on('fmt-width', 'input', fmtDraw);
+  fmtDraw();
+
   /* ---------- async ---------- */
   const tasks = { mode: 'sequence', durations: [300, 100, 200] };
   const MODES = {

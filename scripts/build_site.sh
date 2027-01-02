@@ -13,6 +13,7 @@ node scripts/check_diagrams.mjs
 node scripts/check_scope.mjs
 node scripts/check_lifetimes.mjs
 node scripts/check_pointers.mjs
+node scripts/check_refactor.mjs
 
 rm -rf codelabs/generated
 mkdir -p codelabs/generated

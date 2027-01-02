@@ -133,7 +133,7 @@ serde = { version = "1", features = ["derive"] }
 - 專案層級的 lint 寫在 `Cargo.toml` 的 `[lints]`，等同於把 `golangci-lint` 設定放進 repo。
 
 ## 型別、零值與轉型
-Duration: 10
+Duration: 14
 
 ### 沒有「隱式零值」
 
@@ -231,8 +231,28 @@ fn main() {
 
 [互動圖：放不下的時候，你想要哪一種結果？](https://tedmax100.github.io/rust-practice/diagrams/?part=cast)
 
+加減乘也有同樣的問題。Go 超過時直接繞回去，Rust 在開發時會 panic，用 `--release` 編譯才和 Go 一樣：
+
+[互動圖：加超過了，會發生什麼事](https://tedmax100.github.io/rust-practice/diagrams/?part=overflow)
+
 Negative
 : Rust 也有 as 轉型，行為與 Go 的強制轉型類似，會靜默截斷。風格指南與 clippy 都建議盡量用 From 與 TryFrom，只有真的需要位元層級的行為才用 as。
+
+### 格式化：fmt.Printf 對照
+
+| Go | Rust | 說明 |
+|----|------|------|
+| `%v` | `{}` | 給人看，型別要實作 `Display` |
+| `%+v` | `{:?}`、`{:#?}` | 除錯用，型別要 `#[derive(Debug)]` |
+| `%8.2f` | `{:8.2}` | 寬度 8、小數兩位 |
+| `%-8s` | `{:<8}` | 靠左 |
+| `%08d` | `{:08}` | 補零 |
+| `%x`、`%b` | `{:x}`、`{:b}` | 十六進位、二進位 |
+| 沒有 | `{:^8}`、`{:*>8}` | 置中、自己選填充字元 |
+
+Rust 在**編譯時**就檢查格式：少給一個參數或型別不支援，直接編譯不過，不像 Go 會在執行時印出 `%!d(string=hi)`。
+
+[互動圖：{:} 冒號後面可以寫什麼](https://tedmax100.github.io/rust-practice/diagrams/?part=format)
 
 ## 所有權：沒有 GC 的記憶體管理
 Duration: 25

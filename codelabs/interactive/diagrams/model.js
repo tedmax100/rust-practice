@@ -250,8 +250,46 @@ impl Drop for Noisy {
   const checkSource = ({ params, result, code }, name = 'run') =>
     `pub fn ${name}(${params})${result && ` -> ${result}`} {\n${code.split('\n').map(line => `    ${line}`).join('\n')}\n}\n`;
 
+  /* ---------- 整數溢位 ---------- */
+  const OPERATORS = {
+    add: { sign: '+', name: 'add', run: (a, b) => a + b },
+    subtract: { sign: '-', name: 'sub', run: (a, b) => a - b },
+    multiply: { sign: '*', name: 'mul', run: (a, b) => a * b },
+  };
+  function arithmetic(type, op, a, b) {
+    const { low, high, as, clamped, fits } = cast(OPERATORS[op].run(a, b), type);
+    return {
+      exact: OPERATORS[op].run(a, b), low, high, fits, wrapped: as, saturated: clamped,
+      panic: fits ? null : `attempt to ${op} with overflow`,
+    };
+  }
+
+  /* ---------- 格式化輸出 ----------
+   * kind 是 integer、float 或 text；align 是 ''、<、^、>；fill 是 '' 或一個字元。 */
+  const RADIX = { '': 10, x: 16, b: 2 };
+  function formatting({ kind, value, width, align, fill, zero, plus, precision, radix }) {
+    const number = kind !== 'text', places = precision === null || kind === 'integer' ? '' : `.${precision}`;
+    const spec = `${align && fill ? fill : ''}${align}${number && plus ? '+' : ''}${number && zero ? '0' : ''}${width || ''}${places}${kind === 'integer' ? radix : ''}`;
+    const digits = kind === 'text' ? Array.from(value).slice(0, precision ?? undefined).join('')
+      : kind === 'float' ? (precision === null ? String(Math.abs(value)) : Math.abs(value).toFixed(precision)) : Math.abs(value).toString(RADIX[radix]);
+    const sign = number ? (value < 0 ? '-' : plus ? '+' : '') : '', body = sign + digits, room = Math.max(0, width - Array.from(body).length);
+    let out;
+    if (number && zero) out = sign + '0'.repeat(room) + digits; // 0 會放在正負號後面，而且不管對齊。
+    else {
+      const side = align || (number ? '>' : '<'), left = side === '<' ? 0 : side === '>' ? room : Math.floor(room / 2), pad = align && fill ? fill : ' ';
+      out = pad.repeat(left) + body + pad.repeat(room - left);
+    }
+    // Go 沒有置中，也不能自己選填充的字元。
+    const verb = { integer: { '': 'd', x: 'x', b: 'b' }[radix], float: precision === null ? 'g' : 'f', text: 's' }[kind];
+    const possible = align !== '^' && !(align && fill && fill !== ' ') && !(number && zero && align === '<');
+    const goLeft = width && (align === '<' || (!align && kind === 'text'));
+    const go = possible ? `%${goLeft ? '-' : ''}${number && plus ? '+' : ''}${number && zero ? '0' : ''}${width || ''}${places}${verb}` : null;
+    return { spec: spec ? `{:${spec}}` : '{}', out, go };
+  }
+
   return {
-    MOVE_TYPES, MOVE_OPS, ownership, utf8, PORT, openPort, pipeline, pipelineCode, BODIES, BOUNDS, closure,
+    MOVE_TYPES,
+    OPERATORS, arithmetic, formatting, MOVE_OPS, ownership, utf8, PORT, openPort, pipeline, pipelineCode, BODIES, BOUNDS, closure,
     INTS, cast, timeline, GENERIC, instances, NOISY, dropOrder, encodeFrames, readFrames,
     SIZE, layoutC, layoutRust, CHECKS, checkSource, main,
   };

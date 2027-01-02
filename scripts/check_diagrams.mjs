@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { product, rejects, run, runChecks, rust, temp } from './toolchain.mjs';
+import { go, product, rejects, run, runChecks, rust, temp } from './toolchain.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 await import(join(ROOT, 'codelabs/interactive/diagrams/model.js'));
@@ -129,6 +129,48 @@ const checks = {
       assert.ok(test.includes(`("${mode}", ${total}, ${done})`), `${mode} ${total} ${done}`);
     }
     return 4;
+  },
+  async 溢位() {
+    const samples = { u8: [0, 1, 2, 10, 100, 250, 255], i8: [-128, -100, -1, 0, 1, 50, 127], u16: [0, 1, 255, 300, 65535] };
+    const cases = Object.entries(samples).flatMap(([type, values]) => product([type], Object.keys(D.OPERATORS), values, values));
+    const rows = cases.map(([type, op, a, b]) => {
+      const { sign, name } = D.OPERATORS[op];
+      return `show(|| (black_box(${a}_${type}) ${sign} black_box(${b}_${type})) as i64); println!("{} {} {:?}", (${a}_${type}).wrapping_${name}(${b}), (${a}_${type}).saturating_${name}(${b}), (${a}_${type}).checked_${name}(${b}));`;
+    });
+    const source = `use std::hint::black_box;
+      fn show(run: impl Fn() -> i64 + std::panic::UnwindSafe) { match std::panic::catch_unwind(run) { Ok(n) => print!("{n} "), Err(e) => print!("{} ", e.downcast_ref::<String>().cloned().or(e.downcast_ref::<&str>().map(|s| s.to_string())).unwrap().replace(' ', "_")) } }
+      fn main() { std::panic::set_hook(Box::new(|_| {})); ${rows.join('\n')} }`;
+    const goNames = { u8: 'uint8', i8: 'int8', u16: 'uint16' };
+    const [debug, release, fromGo] = await Promise.all([
+      rust('overflow-debug', source), rust('overflow-release', source, ['-C', 'opt-level=2']),
+      go('overflow', `package main\n\nimport "fmt"\n\nfunc main() {\n${cases.map(([type, op, a, b]) =>
+        `\t{ var a, b ${goNames[type]} = ${a}, ${b}; fmt.Println(a ${D.OPERATORS[op].sign} b) }`).join('\n')}\n}\n`),
+    ]);
+    cases.forEach(([type, op, a, b], i) => {
+      const { exact, fits, wrapped, saturated, panic } = D.arithmetic(type, op, a, b), label = `${type} ${a} ${op} ${b}`;
+      const rest = `${wrapped} ${saturated} ${fits ? `Some(${exact})` : 'None'}`;
+      assert.equal(debug[i], `${fits ? exact : panic.replaceAll(' ', '_')} ${rest}`, label);
+      assert.equal(release[i], `${wrapped} ${rest}`, label);
+      assert.equal(fromGo.lines[i], String(wrapped), `Go ${label}`);
+    });
+    return cases.length;
+  },
+  async 格式化() {
+    const common = [[0, 4, 8, 11], ['', '<', '^', '>'], ['', '*', '-']], flags = [false, true];
+    const cases = [
+      ...product(['integer'], [42, -7, 255], ...common, flags, flags, [null], ['', 'x', 'b']).filter(([, value, , , , , , , radix]) => value > 0 || !radix),
+      ...product(['float'], [3.14159, -2.7183, 1234.567], ...common, flags, flags, [null, 0, 1, 2, 3], ['']),
+      ...product(['text'], ['Rust', '你好'], ...common, [false], [false], [null, 1, 3], ['']),
+    ].map(([kind, value, width, align, fill, zero, plus, precision, radix]) => ({ kind, value, width, align, fill, zero, plus, precision, radix }));
+    const literal = ({ kind, value }) => kind === 'text' ? q(value) : kind === 'float' ? `${value}_f64` : `${value}_i32`;
+    const results = cases.map(D.formatting), withGo = cases.map((_, i) => i).filter(i => results[i].go);
+    const [lines, fromGo] = await Promise.all([
+      rust('format', `fn main() {\n${cases.map((item, i) => `println!("[${results[i].spec}]", ${literal(item)});`).join('\n')}\n}`),
+      go('format', `package main\n\nimport "fmt"\n\nfunc main() {\n${withGo.map(i => `\tfmt.Printf("[${results[i].go}]\\n", ${cases[i].kind === 'text' ? q(cases[i].value) : cases[i].value})`).join('\n')}\n}\n`),
+    ]);
+    cases.forEach((item, i) => assert.equal(lines[i], `[${results[i].out}]`, `${results[i].spec} ${q(item)}`));
+    withGo.forEach((i, at) => assert.equal(fromGo.lines[at], `[${results[i].out}]`, `Go ${results[i].go} ${q(cases[i])}`));
+    return `${cases.length}（Go ${withGo.length}）`;
   },
   async 嵌入() {
     // 教學裡 ?part= 指定的元件必須存在。

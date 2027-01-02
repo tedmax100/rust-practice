@@ -1,0 +1,23 @@
+[package]
+name = "logstat"
+version = "0.1.0"
+edition = "2021"
+description = "統計存取記錄裡的狀態碼"
+publish = false
+
+[dependencies]
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[lints.clippy]
+wildcard_imports = "warn"
+enum_glob_use = "warn"
+unwrap_used = "warn"
+fn_params_excessive_bools = "warn"
+redundant_clone = "warn"
+clone_on_ref_ptr = "warn"
+missing_panics_doc = "warn"
+missing_errors_doc = "warn"
+len_without_is_empty = "warn"
+new_without_default = "warn"

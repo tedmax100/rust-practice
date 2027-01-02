@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>重構後編譯不過</title>
+<meta name="claude:search" content="Rust 重構常見編譯錯誤的互動圖解，繁體中文。四個案例：抽成方法、改用 RefCell、少查一次 HashMap、拿掉 collect。讀者一步一步切換重構前、出錯和修正後的程式，看編譯器為什麼拒絕。白底配群青色與黃色。也可稱為 Rust 借用檢查常見陷阱、E0502、E0382。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Noto+Sans+TC:wght@400;700&family=Noto+Serif+TC:wght@600&family=Spectral:wght@500&display=swap">
+<link rel="stylesheet" href="../shared/page.css">
+</head>
+<body>
+<header>
+  <div class="two">
+    <div class="stack">
+      <h1>只是重構一下，怎麼就編譯不過了？</h1>
+      <p>邏輯沒有變，結果也應該一樣，Rust 卻拒絕了。通常不是你寫錯，而是<b>借用的範圍變大了</b>。</p>
+      <div class="row" id="hero-step" role="group" aria-label="重構前後"></div>
+      <p id="hero-say" aria-live="polite">&nbsp;</p>
+    </div>
+    <svg id="hero" viewBox="0 0 560 340" role="img" aria-label="Player 的哪些欄位被借走"></svg>
+  </div>
+</header>
+
+<nav aria-label="章節"><div><a href="#method">抽成方法</a><a href="#guard">RefCell 與鎖</a><a href="#cache">少查一次</a><a href="#iterator">拿掉 collect</a><a href="#card">一頁帶走</a></div></nav>
+
+<section id="method" data-part="method">
+  <h2>把一行抽成方法，就借走了整個 struct</h2>
+  <p><span>最常見的一種。Go 的方法沒有這個限制，所以很容易被嚇到。</span></p>
+  <div class="two" data-case="method"></div>
+</section>
+<section id="guard" data-part="guard">
+  <h2>透過 <code>RefCell</code> 或鎖，欄位就分不開了</h2>
+  <p><span>原本能同時借兩個欄位，包一層之後就不行。</span></p>
+  <div class="two" data-case="guard"></div>
+</section>
+<section id="cache" data-part="cache">
+  <h2>找到就提早回傳，借用反而變長</h2>
+  <p><span>快取最常見的寫法：有就拿，沒有就算。</span></p>
+  <div class="two" data-case="cache"></div>
+</section>
+<section id="iterator" data-part="iterator">
+  <h2>拿掉 <code>collect</code>，東西只能用一次</h2>
+  <p><span>迭代器看起來像一個集合，其實是一張用過就沒了的車票。</span></p>
+  <div class="two" data-case="iterator"></div>
+</section>
+
+<section id="card">
+  <h2>一頁帶走</h2>
+  <div class="scroll"><table>
+    <tr><th>你做了什麼</th><th>借用怎麼變了</th><th>先試這個</th></tr>
+    <tr><td>把一行抽成 <code>&amp;mut self</code> 方法</td><td>從一個欄位，變成整個 <code>self</code></td><td>調整順序；不行就只傳欄位</td></tr>
+    <tr><td>包進 <code>RefCell</code> 或 <code>Mutex</code></td><td>每次碰欄位，都要借整個守衛</td><td><code>let x = &amp;mut *guard;</code></td></tr>
+    <tr><td>借到就提早 <code>return</code></td><td>延長到函式結束，所有路徑都算</td><td><code>entry</code>，或先判斷再借</td></tr>
+    <tr><td>拿掉 <code>collect</code></td><td>用一次就被拿走</td><td><code>clone()</code> 迭代器，或留著 <code>Vec</code></td></tr>
+  </table></div>
+  <h3>看到錯誤時，照這個順序想</h3>
+  <p><span>先找出錯誤訊息裡<b>兩個互相衝突的地方</b>，再問：能不能先做完一個，再開始另一個？不行的話，能不能借少一點？最後才考慮 <code>clone()</code>。</span></p>
+</section>
+
+<footer style="border-top:1px solid var(--line)"><p>每次建置網站時，會拿每一個步驟和真正的 <code>rustc</code> 比對，包括錯誤出現在哪一行。</p>
+<p>接著讀：<a href="https://tedmax100.github.io/rust-practice/mut-borrow/">&amp;mut 互動圖解</a>、<a href="https://tedmax100.github.io/rust-practice/pointers/">智慧指標互動圖解</a></p></footer>
+
+<script src="../shared/ui.js"></script>
+<script src="model.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

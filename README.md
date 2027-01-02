@@ -18,10 +18,12 @@ Rust 實戰與進階教學系列，所有教學範例皆嚴格遵循 [Google Rus
 | 課程 | 說明 | 直達連結 |
 |---|---|---|
 | **Rust 入門：從第一行就寫對** | 對照 Google Rust Style Guide，養成良好慣用法。涵蓋變數、所有權、字串、struct/enum、模式匹配、錯誤處理、集合、trait、閉包與測試文件。 | [進入課程 ➔](https://tedmax100.github.io/rust-practice/rust-style-basics/) |
-| **Rust 互動圖解** | 十二張可以動手玩的圖，涵蓋所有權、字串、迭代器、閉包、async、泛型、Drop 與效能，也嵌在各課程的對應章節。 | [開啟互動頁 ➔](https://tedmax100.github.io/rust-practice/diagrams/) |
+| **從零寫完一個命令列工具** | 第一個完整的程式：讀參數、讀檔、解析、統計、錯誤處理與測試，每一步都附 Go 對照。 | [進入課程 ➔](https://tedmax100.github.io/rust-practice/rust-cli-tool/) |
+| **Rust 互動圖解** | 十四張可以動手玩的圖，涵蓋所有權、字串、溢位、格式化、迭代器、閉包、async、泛型、Drop 與效能，也嵌在各課程的對應章節。 | [開啟互動頁 ➔](https://tedmax100.github.io/rust-practice/diagrams/) |
 | **作用域互動圖解** | 用 Go 的角度學 Rust 作用域：遮蔽、`defer` 與 `Drop`、參考能不能帶出大括號、`pub` 的界線。 | [開啟互動頁 ➔](https://tedmax100.github.io/rust-practice/scope/) |
 | **生命週期互動圖解** | `'a` 只回答一個問題：這個參考借自誰。切換簽名看參考能用到哪一行，再做六題小測驗。 | [開啟互動頁 ➔](https://tedmax100.github.io/rust-practice/lifetimes/) |
 | **智慧指標互動圖解** | `Box`、`Rc`、`RefCell`、`Arc`、`Mutex` 該選哪一個：回答三個問題，再故意選錯看編譯器怎麼說。 | [開啟互動頁 ➔](https://tedmax100.github.io/rust-practice/pointers/) |
+| **重構後編譯不過** | 四個「邏輯沒變卻編譯不過」的案例，一步一步切換重構前、出錯和修正後。 | [開啟互動頁 ➔](https://tedmax100.github.io/rust-practice/refactor/) |
 | **&mut 互動圖解** | 為什麼編譯器說「不能同時借用」：調換程式順序、切開 slice、選擇借哪個欄位，看每個借用活多久，附 Go 對照。 | [開啟互動頁 ➔](https://tedmax100.github.io/rust-practice/mut-borrow/) |
 | **Go 開發者學 Rust：從 go mod 到 Cargo** | 給熟悉 Go 的開發者：用 go mod、interface、goroutine 視角切入 Rust，全範例附 Go 對照。 | [進入課程 ➔](https://tedmax100.github.io/rust-practice/rust-for-gophers/) |
 | **Go 開發者學 Rust 泛型：從 GC shape 到單態化** | 用 Go 泛型當對照：trait bound、記憶體佈局、字典與單態化的差別，以及何時用泛型、何時用 `dyn`。 | [進入課程 ➔](https://tedmax100.github.io/rust-practice/rust-generics-for-gophers/) |
@@ -35,6 +37,7 @@ Rust 實戰與進階教學系列，所有教學範例皆嚴格遵循 [Google Rus
 
 | 範例 | 內容 |
 |---|---|
+| [`examples/logstat`](examples/logstat) | 統計記錄檔狀態碼的命令列工具，只用標準函式庫，適合當第一個練習專案 |
 | [`examples/todo`](examples/todo) | 待辦清單：axum + SQLx 的 Web API，加上 Ratatui 終端機介面 |
 | [`examples/async-tokio`](examples/async-tokio) | tokio 的並發模式，對照 goroutine 與 channel |
 | [`examples/es384-jwt`](examples/es384-jwt)、[`examples/es384-jwt-go`](examples/es384-jwt-go) | ES384 JWT 的簽發與驗證，Rust 與 Go 版本 |

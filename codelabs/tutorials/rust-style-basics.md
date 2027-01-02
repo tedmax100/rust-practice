@@ -345,7 +345,7 @@ Negative
 : `[workspace.lints]` 繼承需要 Rust 1.74 以上，`[workspace.package]` 與 `[workspace.dependencies]` 需要 1.64 以上。
 
 ## 變數、型別與函式
-Duration: 12
+Duration: 20
 
 ### 變數預設不可變
 
@@ -390,6 +390,65 @@ fn main() {
 | `(i32, &str)` | tuple：固定數量、型別可以不同 |
 | `[u8; 4]` | 陣列：長度是型別的一部分，不能變長 |
 | `Vec<T>` | 可以變長的陣列，見「集合」一章 |
+
+### 整數溢位：開發時會當掉，上線後會繞回去
+
+`u8` 最大是 255。再加下去會怎樣，要看你怎麼編譯：
+
+```rust
+// 反例：開發時會 panic，用 --release 編譯則印出 4
+fn add(used: u8, more: u8) -> u8 {
+    used + more
+}
+
+fn main() {
+    println!("{}", add(250, 10));
+}
+```
+
+`cargo run` 會停下來告訴你 `attempt to add with overflow`，讓你在開發時就發現。`cargo run --release` 為了速度不做這個檢查，會悄悄得到 `4`。調整數字，看什麼時候會超過：
+
+[互動圖：加超過了，會發生什麼事](https://tedmax100.github.io/rust-practice/diagrams/?part=overflow)
+
+可能超過的地方，就選一個明確的寫法：
+
+```rust
+fn main() {
+    let used: u8 = 250;
+    println!("{:?}", used.checked_add(10));
+    println!("{}", used.saturating_add(10));
+    println!("{}", used.wrapping_add(10));
+}
+```
+
+| 寫法 | 超過時 | 適合 |
+|------|--------|------|
+| `checked_add` | 回傳 `None` | 金額、數量，超過就是錯誤 |
+| `saturating_add` | 停在最大值 | 進度、分數、重試次數 |
+| `wrapping_add` | 繞回起點 | 雜湊、校驗碼 |
+
+Positive
+: 希望上線後也會檢查，就在 Cargo.toml 的 [profile.release] 加上 overflow-checks = true。代價是每次運算多一個檢查。
+
+### 格式化輸出
+
+`{}` 裡面可以加冒號，控制寬度、對齊和小數位數：
+
+```rust
+fn main() {
+    let orders = [("espresso", 80.0, 12), ("latte", 120.5, 3)];
+    println!("{:<10}|{:>8}|{:>5}", "item", "price", "no");
+    for (name, price, number) in orders {
+        println!("{name:<10}|{price:>8.2}|{number:05}");
+    }
+}
+```
+
+`{price:>8.2}` 是「靠右、佔 8 格、小數兩位」。自己調整看看：
+
+[互動圖：{:} 冒號後面可以寫什麼](https://tedmax100.github.io/rust-practice/diagrams/?part=format)
+
+除錯時用 `{:?}` 印出內容，`{:#?}` 會換行排好。更方便的是 `dbg!(x)`，它會一起印出檔名、行號和算式，而且印到 stderr，不會混進正常輸出。用完記得刪掉。
 
 ### 函式與回傳值
 
@@ -1324,7 +1383,7 @@ fn main() {
 ```
 
 ## trait 與迭代器
-Duration: 17
+Duration: 20
 
 ### 實作標準 trait，而不是自創方法
 
@@ -1362,6 +1421,70 @@ fn main() {
 ```
 
 這裡用 `use std::fmt;` 後寫 `fmt::Display`：風格指南建議「一個 `use` 只匯入一個模組」、不使用 `use x::*`，且對 top-level 函式透過模組呼叫。
+
+### 型別之間的轉換：From 與 Into
+
+實作 `From`，就同時得到反方向的 `.into()`：
+
+```rust
+struct Celsius(f64);
+struct Fahrenheit(f64);
+
+impl From<Celsius> for Fahrenheit {
+    fn from(value: Celsius) -> Self {
+        Self(value.0 * 9.0 / 5.0 + 32.0)
+    }
+}
+
+fn main() {
+    let body = Fahrenheit::from(Celsius(37.0));
+    let boiling: Fahrenheit = Celsius(100.0).into();
+    println!("{:.1} {:.1}", body.0, boiling.0);
+}
+```
+
+`From` 只用在**不會失敗**的轉換。可能失敗時實作 `TryFrom`，會回傳 `Result`。
+
+`?` 也會用到 `From`：錯誤型別不同時，它會自動幫你轉換。所以一個函式裡可以混用好幾種錯誤：
+
+```rust
+use std::num::ParseIntError;
+
+#[derive(Debug)]
+enum OrderError {
+    Empty,
+    BadNumber(ParseIntError),
+}
+
+impl From<ParseIntError> for OrderError {
+    fn from(error: ParseIntError) -> Self {
+        Self::BadNumber(error)
+    }
+}
+
+fn total(text: &str) -> Result<u32, OrderError> {
+    if text.is_empty() {
+        return Err(OrderError::Empty);
+    }
+    let mut sum = 0;
+    for part in text.split('+') {
+        sum += part.trim().parse::<u32>()?;
+    }
+    Ok(sum)
+}
+
+fn main() {
+    for text in ["80 + 120", "", "80 + 一百"] {
+        match total(text) {
+            Ok(sum) => println!("{sum}"),
+            Err(OrderError::Empty) => println!("沒有內容"),
+            Err(OrderError::BadNumber(error)) => println!("數字有問題：{error}"),
+        }
+    }
+}
+```
+
+`parse` 的錯誤是 `ParseIntError`，函式要回傳的是 `OrderError`，中間的轉換由 `?` 呼叫你寫的 `From` 完成。
 
 ### 預設方法：共同的行為只寫一次
 
@@ -1783,6 +1906,42 @@ fn no_update_is_lost() {
 
 資料包在 `Mutex` 裡面，不上鎖就碰不到，所以不會有人忘記上鎖。如果執行緒只是要**借用一下**，做完就結束，用 `std::thread::scope` 更簡單，連 `Arc` 都不需要。
 
+## 重構後編譯不過：四個常見情況
+Duration: 8
+
+### 不是你寫錯，是借用的範圍變大了
+
+學到這裡，你會開始整理程式碼，然後遇到一種讓人挫折的情況：邏輯完全沒變，卻編譯不過。下面四種最常見，每一種都可以切換「重構前、出錯、修正後」來比較。
+
+### 抽成方法
+
+`self.score += 5` 只借一個欄位，抽成 `self.add(5)` 就借走整個 `self`：
+
+[互動圖：把一行抽成方法，就借走了整個 struct](https://tedmax100.github.io/rust-practice/refactor/?part=method)
+
+### 包進 RefCell 或鎖
+
+裡面的程式一個字都沒改，欄位卻分不開了：
+
+[互動圖：透過 RefCell 或鎖，欄位就分不開了](https://tedmax100.github.io/rust-practice/refactor/?part=guard)
+
+### 找到就提早回傳
+
+這一種是編譯器目前的限制，你的邏輯其實是對的：
+
+[互動圖：找到就提早回傳，借用反而變長](https://tedmax100.github.io/rust-practice/refactor/?part=cache)
+
+### 拿掉 collect
+
+[互動圖：拿掉 collect，東西只能用一次](https://tedmax100.github.io/rust-practice/refactor/?part=iterator)
+
+### 遇到時照這個順序想
+
+1. 找出錯誤訊息裡**兩個互相衝突的地方**。
+2. 能不能先做完一個，再開始另一個？
+3. 不行的話，能不能借少一點，只傳需要的欄位？
+4. 都不行，才考慮 `clone()`。
+
 ## 模組、文件與測試
 Duration: 13
 
@@ -1920,11 +2079,13 @@ python3 scripts/check_snippets.py codelabs/tutorials/*.md
 
 ### 延伸閱讀
 
+- [從零寫完一個命令列工具](https://tedmax100.github.io/rust-practice/rust-cli-tool/)：把學到的東西組成一個完整的程式
 - [Google Rust Style Guide](https://google.github.io/styleguide/rustguide.html)
 - [The Rust Programming Language](https://doc.rust-lang.org/book/)
 - [Rust API Guidelines](https://rust-lang.github.io/api-guidelines/)
 - [Comprehensive Rust（Google）](https://google.github.io/comprehensive-rust/)
 - [Rust 入门到精通（知乎專欄，簡體中文）](https://www.zhihu.com/column/c_2110847314189460371)：每篇只講一個主題，附練習題
+- [Rust 語言聖經（簡體中文）](https://github.com/sunface/rust-course)：內容最完整的中文開源教材，適合當參考書查
 
 Positive
 : 完成！你已經看過一遍 Rust 的核心觀念，並且知道每一個觀念在業界風格指南裡對應的要求。

@@ -1,0 +1,7 @@
+2027-01-02T09:00:01 GET /api/users 200 12ms
+2027-01-02T09:00:02 GET /api/users/7 404 5ms
+2027-01-02T09:00:02 POST /api/orders 201 48ms
+2027-01-02T09:00:04 GET /api/users 200 9ms
+2027-01-02T09:00:05 GET /api/report 500 1310ms
+server restarted
+2027-01-02T09:00:09 GET /api/users 200 15ms
